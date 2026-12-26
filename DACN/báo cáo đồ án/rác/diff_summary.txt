@@ -1,0 +1,166 @@
+﻿diff --git a/backend/src/server.js b/backend/src/server.js
+index 36be978..31868a9 100644
+--- a/backend/src/server.js
++++ b/backend/src/server.js
+@@ -428,6 +428,79 @@ app.post('/api/tasks/:taskId/send', async (req, res) => {
+   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+ });
+ 
++// === PH├éN C├öNG SINH VI├èN (t├íi d├╣ng bß║úng task_assignments) ===
++// Quy ╞░ß╗¢c status: ─É╞░ß╗úc ph├ón c├┤ng (mß║╖c ─æß╗ïnh) ΓåÆ ─É├ú x├íc nhß║¡n ΓåÆ ─É├ú tham gia / Vß║»ng
++const PARTICIPANT_STATUSES = ['─É╞░ß╗úc ph├ón c├┤ng', '─É├ú x├íc nhß║¡n', '─É├ú tham gia', 'Vß║»ng'];
++
++// Lß║Ñy danh s├ích SV ─æ╞░ß╗úc ph├ón c├┤ng cß╗ºa 1 c├┤ng viß╗çc (k├¿m t├¬n/lß╗¢p tß╗½ bß║úng students)
++app.get('/api/tasks/:taskId/participants', async (req, res) => {
++  try {
++    const result = await pool.query(
++      `SELECT ta.id, ta.task_id, ta.student_id, ta.class_code, ta.status, ta.note, ta.created_at,
++              s.first_name AS "FirstName", s.last_name AS "LastName", s.class_id AS "ClassStudentID",
++              s.gender AS "Gender", s.role_id AS "ClassRoleID"
++       FROM task_assignments ta
++       LEFT JOIN students s ON s.student_id = ta.student_id
++       WHERE ta.task_id = $1
++       ORDER BY ta.class_code, ta.student_id`,
++      [req.params.taskId]
++    );
++    res.json({ success: true, data: result.rows });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// Th├¬m h├áng loß║ít SV v├áo 1 c├┤ng viß╗çc (idempotent nhß╗¥ UNIQUE(task_id, student_id))
++app.post('/api/tasks/:taskId/participants', async (req, res) => {
++  const { student_ids } = req.body;
++  if (!Array.isArray(student_ids) || student_ids.length === 0) {
++    return res.status(400).json({ success: false, message: 'student_ids phß║úi l├á mß║úng MSSV kh├┤ng rß╗ùng' });
++  }
++  try {
++    const taskId = req.params.taskId;
++    const ids = [...new Set(student_ids.map(String))];
++    // Lß║Ñy class_code tß╗½ bß║úng students ─æß╗â khß╗Åi bß║»t client gß╗¡i k├¿m
++    const stRes = await pool.query('SELECT student_id, class_id FROM students WHERE student_id = ANY($1)', [ids]);
++    const classById = Object.fromEntries(stRes.rows.map(r => [r.student_id, r.class_id]));
++    const rows = [];
++    for (const sid of ids) {
++      const result = await pool.query(
++        `INSERT INTO task_assignments (task_id, student_id, class_code, status)
++         VALUES ($1, $2, $3, '─É╞░ß╗úc ph├ón c├┤ng')
++         ON CONFLICT (task_id, student_id) DO NOTHING
++         RETURNING *`,
++        [taskId, sid, classById[sid] || null]
++      );
++      if (result.rows[0]) rows.push(result.rows[0]);
++    }
++    res.json({ success: true, data: rows, added: rows.length, skipped: ids.length - rows.length });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// Cß║¡p nhß║¡t trß║íng th├íi / ghi ch├║ ph├ón c├┤ng (─æiß╗âm danh sau sß╗▒ kiß╗çn)
++app.patch('/api/participants/:id', async (req, res) => {
++  const { status, note } = req.body;
++  if (status !== undefined && !PARTICIPANT_STATUSES.includes(status)) {
++    return res.status(400).json({ success: false, message: `status phß║úi thuß╗Öc: ${PARTICIPANT_STATUSES.join(', ')}` });
++  }
++  try {
++    const result = await pool.query(
++      `UPDATE task_assignments
++       SET status = COALESCE($1, status), note = COALESCE($2, note)
++       WHERE id = $3 RETURNING *`,
++      [status || null, note !== undefined ? note : null, req.params.id]
++    );
++    if (result.rows.length === 0) return res.status(404).json({ success: false, message: 'Kh├┤ng t├¼m thß║Ñy ph├ón c├┤ng' });
++    res.json({ success: true, data: result.rows[0] });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++app.delete('/api/participants/:id', async (req, res) => {
++  try {
++    await pool.query('DELETE FROM task_assignments WHERE id = $1', [req.params.id]);
++    res.json({ success: true });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
+ 
+ 
+ const PORT = process.env.PORT || 5000;
+diff --git a/frontend/src/App.tsx b/frontend/src/App.tsx
+index dcf9d3b..40015cb 100644
+--- a/frontend/src/App.tsx
++++ b/frontend/src/App.tsx
+@@ -1,31 +1,62 @@
+ import React from 'react';
+-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
++import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+ import { Layout, ConfigProvider } from 'antd';
+-import Sidebar from './components/Sidebar';
+ import Header from './components/Header';
+ import Dashboard from './pages/Dashboard';
+ import Students from './pages/Students';
+-import Tasks from './pages/Tasks';
++import TasksWorkspace from './pages/TasksWorkspace';
++import TaskCompose from './pages/TaskCompose';
+ 
+ const { Content } = Layout;
+ 
++// Mß╗Ñc C├┤ng viß╗çc d├╣ng full-width (tß╗æi ─æa ~1600px): vß╗½a cho bß║úng danh s├ích,
++// vß╗½a cho trang Soß║ín 2 cß╗Öt thß║Ñy tß╗òng thß╗â; c├íc trang c├▓n lß║íi giß╗» 1200px.
++const isWidePath = (pathname: string) =>
++  pathname === '/cong-viec' ||
++  pathname === '/cong-viec/moi' ||
++  /\/cong-viec\/\d+\/sua$/.test(pathname);
++
++const PageContent: React.FC = () => {
++  const location = useLocation();
++  const wide = isWidePath(location.pathname);
++  // Workspace C├┤ng viß╗çc mount th╞░ß╗¥ng trß╗▒c (G├│i 2d): sang mß╗Ñc kh├íc chß╗ë ß║⌐n CSS,
++  // tab soß║ín + nh├íp kh├┤ng mß║Ñt. Route /cong-viec chß╗ë giß╗» chß╗ù.
++  const onTasks = location.pathname === '/cong-viec';
++  return (
++    <Content style={{
++      padding: '24px',
++      background: '#f4f7fb',
++      display: 'flex',
++      justifyContent: 'center'
++    }}>
++      <div style={{ width: '100%', maxWidth: wide ? '1600px' : '1200px' }}>
++        <div style={{ display: onTasks ? 'block' : 'none' }}>
++          <TasksWorkspace active={onTasks} />
++        </div>
++        <Routes>
++          <Route path="/" element={<Dashboard />} />
++          <Route path="/sinh-vien" element={<Students />} />
++          <Route path="/cong-viec" element={<></>} />
++          <Route path="/cong-viec/moi" element={<TaskCompose />} />
++          <Route path="/cong-viec/:id/sua" element={<TaskCompose />} />
++        </Routes>
++      </div>
++    </Content>
++  );
++};
++
+ const App: React.FC = () => {
+   return (
+-    // Ghi ─æ├¿ t├┤ng m├áu chß╗º ─æß║ío th├ánh Xanh l├í (giß╗æng E-Office DLU)[cite: 13]
++    // Ghi ─æ├¿ t├┤ng m├áu chß╗º ─æß║ío th├ánh Xanh l├í (giß╗æng E-Office DLU)
+     <ConfigProvider theme={{ token: { colorPrimary: '#237804', colorInfo: '#237804' } }}>
+       <Router>
++        {/* Layout tß╗òng kh├┤ng c├▓n Sidebar n├¬n kh├┤ng cß║ºn Layout lß╗ông nhau hay marginLeft */}
+         <Layout style={{ minHeight: '100vh', background: '#f4f7fb' }}>
+-          <Sidebar />
+-          <Layout style={{ marginLeft: 230, background: '#f4f7fb' }}>
+-            <Header />
+-            <Content style={{ padding: '24px', background: '#f4f7fb' }}>
+-              <Routes>
+-                <Route path="/" element={<Dashboard />} />
+-                <Route path="/sinh-vien" element={<Students />} />
+-                <Route path="/cong-viec" element={<Tasks />} />
+-              </Routes>
+-            </Content>
+-          </Layout>
++
++          {/* Header ─æ├ú ─æ╞░ß╗úc cß║Ñu h├¼nh position: sticky b├¬n trong component */}
++          <Header />
++
++          <PageContent />
+         </Layout>
+       </Router>
+     </ConfigProvider>

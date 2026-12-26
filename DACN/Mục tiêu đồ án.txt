@@ -1,0 +1,33 @@
+1. Tổng quan & Mục tiêu dự án
+Vấn đề hiện tại: Trợ lý CTSV đang phải làm việc thủ công rất nhiều: nhận văn bản (file PDF) từ hệ thống e-Office của trường -> tải về máy -> tự chia thư mục (folder) theo tháng/sự kiện -> tự soạn email gửi các Khoa/GVCN -> theo dõi bằng Excel/Sheet -> báo cáo lại. Việc này tốn thời gian, dễ trễ hạn và khó quản lý minh chứng.
+Mục tiêu hệ thống: Số hóa toàn bộ quy trình trên lên một ứng dụng Web (Dashboard Admin). Giúp quản lý công việc, tự động hóa gửi email nhắc nhở, lưu trữ file đính kèm tập trung và thống kê dữ liệu tham gia sự kiện của sinh viên (phục vụ đánh giá điểm rèn luyện).
+2. Phân tích Luồng nghiệp vụ (Workflow)
+
+Hệ thống sẽ xoay quanh quy trình xử lý công việc hàng ngày của Trợ lý CTSV:
+
+Tiếp nhận công việc: Trợ lý CTSV xem thông báo từ e-Office của trường (ví dụ: Kế hoạch Lễ khai giảng).
+Tạo công việc trên Web: Thay vì tạo folder trên máy tính, Trợ lý sẽ tạo một "Công việc/Sự kiện" mới trên hệ thống. Nhập tiêu đề, nội dung, hạn xử lý (deadline) và upload các file PDF đính kèm.
+Phân công & Giao việc: Chọn đối tượng nhận thông báo (Các lớp, GVCN, Khoa). Đối với các sự kiện cần sinh viên tham gia, có thể chỉ định danh sách sinh viên.
+Tự động nhắc nhở: Hệ thống (Background worker) sẽ theo dõi deadline. Ví dụ: hạn chót là 7h15 ngày 05/09, hệ thống sẽ tự động gửi email nhắc việc vào ngày 04/09 cho các đơn vị liên quan.
+Hoàn thành & Thống kê: Khi xong việc, đánh dấu "Hoàn thành". Hệ thống sẽ lưu lại minh chứng những sinh viên nào đã tham gia sự kiện để cuối kỳ xuất báo cáo tính điểm rèn luyện.
+3. Phân tích Tính năng cốt lõi & Kỹ thuật
+Quản lý danh mục (Đã hoàn thành theo AGENTS.md): Sinh viên, Lớp học, Giáo viên chủ nhiệm. Đã tích hợp API DLU Proxy để lấy danh sách sinh viên theo lớp (biết được ai là Lớp trưởng qua ClassRoleID).
+Quản lý Công việc & File đính kèm: Cần một UI dạng bảng (Table/Kanban) bằng Ant Design để quản lý danh sách việc. File đính kèm sẽ được upload và lưu trữ trên server backend (backend/src/uploads/).
+Tự động hóa Email (Cronjob/Worker): Cần một cơ chế chạy ngầm (Node.js cron/background worker) để quét các công việc sắp tới hạn và kích hoạt gửi email (sử dụng thư viện như Nodemailer kết hợp Gmail SMTP hoặc dịch vụ mail khác).
+Thống kê & Báo cáo: Cần các câu query SQL tính tổng số sự kiện mà một sinh viên đã tham gia, hoặc xuất danh sách minh chứng dưới dạng Excel.
+Mở rộng (AI/OCR): Hiện tại tạo công việc từ file PDF (scan) đang làm thủ công. Tương lai có thể dùng LLM/OCR để đọc nội dung file scan và tự động điền tiêu đề, thời gian vào form tạo công việc.
+4. Tình trạng dự án hiện tại & Đề xuất bước tiếp theo
+
+Theo AGENTS.md, chúng ta đã làm xong phần Quản lý Sinh viên, GVCN, Lớp học. Tuy nhiên, dự án đang bị vướng ở tab "Công việc" (Giao diện và luồng chưa hợp lý) và chưa có phần đồng bộ e-Office hay nhắc lịch Email.
+
+Đề xuất các bước thực hiện tiếp theo cùng nhau:
+
+Review & Tái cấu trúc Tab "Công việc" (Frontend & Backend):
+Thiết kế lại database schema (bảng tasks, task_assignees, task_attachments) nếu chưa chuẩn.
+Xây dựng giao diện Form tạo công việc (có upload file, chọn người nhận, set thời gian nhắc nhở) bằng Ant Design.
+Xây dựng module Gửi Email tự động (Backend):
+Viết API để gửi email thủ công.
+Viết Background job (sử dụng node-cron trên Express) để tự động gửi mail khi đến hạn nhắc nhở.
+Phân bổ sinh viên vào sự kiện & Thống kê:
+Tạo UI để tick chọn sinh viên tham gia sự kiện, lưu minh chứng.
+Làm màn hình thống kê điểm rèn luyện/số lần tham gia sự kiện của từng sinh viên.

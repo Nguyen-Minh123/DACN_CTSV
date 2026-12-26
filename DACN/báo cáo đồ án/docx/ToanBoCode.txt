@@ -1,0 +1,1000 @@
+﻿
+
+=== frontend\src\components\Charts.tsx ===
+import React, { useMemo } from 'react';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+
+interface Task {
+  id: number;
+  title: string;
+  deadline: string;
+  priority: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+interface MonthCount {
+  name: string;
+  'HoÃ n thÃ nh': number;
+  'Äang xá»­ lÃ½': number;
+  'Má»›i': number;
+}
+
+interface ChartsProps {
+  tasks?: Task[];
+}
+
+const Charts: React.FC<ChartsProps> = ({ tasks = [] }) => {
+  const pieChartData = useMemo(() => {
+    if (!tasks || tasks.length === 0) return [];
+    const statusCounts = tasks.reduce((acc: Record<string, number>, task) => {
+      const status = task.status || 'ChÆ°a xÃ¡c Ä‘á»‹nh';
+      acc[status] = (acc[status] || 0) + 1;
+      return acc;
+    }, {});
+    return Object.keys(statusCounts).map(key => ({
+      name: key,
+      value: statusCounts[key],
+    }));
+  }, [tasks]);
+
+  const barChartData = useMemo(() => {
+    if (!tasks || tasks.length === 0) return [];
+    const monthCounts = tasks.reduce((acc: Record<string, MonthCount>, task) => {
+      if (!task.deadline) return acc;
+      const date = new Date(task.deadline);
+      const monthYear = `T${date.getMonth() + 1}/${date.getFullYear()}`;
+      if (!acc[monthYear]) {
+        acc[monthYear] = { name: monthYear, 'HoÃ n thÃ nh': 0, 'Äang xá»­ lÃ½': 0, 'Má»›i': 0 };
+      }
+      if (task.status === 'HoÃ n thÃ nh') acc[monthYear]['HoÃ n thÃ nh'] += 1;
+      else if (task.status === 'Äang xá»­ lÃ½') acc[monthYear]['Äang xá»­ lÃ½'] += 1;
+      else acc[monthYear]['Má»›i'] += 1;
+      return acc;
+    }, {});
+    return Object.values(monthCounts);
+  }, [tasks]);
+
+  return (
+    <div style={{ display: 'flex', gap: '24px', marginTop: '24px' }}>
+      <div style={{ flex: 2, background: '#fff', padding: '24px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <h3 style={{ marginBottom: '20px' }}>Tiáº¿n Ä‘á»™ cÃ´ng viá»‡c theo thá»i gian</h3>
+        <ResponsiveContainer width="100%" height={300}>
+          <BarChart data={barChartData}>
+            <XAxis dataKey="name" />
+            <YAxis />
+            <Tooltip />
+            <Legend />
+            <Bar dataKey="HoÃ n thÃ nh" stackId="a" fill="#52c41a" />
+            <Bar dataKey="Äang xá»­ lÃ½" stackId="a" fill="#1890ff" />
+            <Bar dataKey="Má»›i" stackId="a" fill="#faad14" />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
+      <div style={{ flex: 1, background: '#fff', padding: '24px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <h3 style={{ marginBottom: '20px', textAlign: 'center' }}>CÆ¡ cáº¥u tráº¡ng thÃ¡i</h3>
+        <ResponsiveContainer width="100%" height={300}>
+          <PieChart>
+            <Pie data={pieChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={60} outerRadius={80} label>
+              {pieChartData.map((entry, index) => (
+                <Cell key={`cell-${index}`} fill={['#1890ff', '#52c41a', '#faad14', '#f5222d'][index % 4]} />
+              ))}
+            </Pie>
+            <Tooltip />
+            <Legend />
+          </PieChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
+  );
+};
+
+export default Charts;
+
+
+=== frontend\src\components\DataSections.tsx ===
+import React from 'react';
+import { Table, Tag } from 'antd';
+
+interface TaskItem {
+  id: number;
+  title: string;
+  deadline: string;
+  priority: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+interface DataSectionsProps {
+  tasks?: TaskItem[];
+}
+
+const DataSections: React.FC<DataSectionsProps> = ({ tasks = [] }) => {
+  const columns = [
+    { title: 'TÃªn cÃ´ng viá»‡c', dataIndex: 'title', key: 'title' },
+    { 
+      title: 'Háº¡n xá»­ lÃ½', 
+      dataIndex: 'deadline', 
+      key: 'deadline',
+      render: (text: string) => text ? new Date(text).toLocaleDateString('vi-VN') : '---'
+    },
+    { 
+      title: 'Äá»™ Æ°u tiÃªn', 
+      dataIndex: 'priority', 
+      key: 'priority',
+      render: (priority: string) => (
+        <Tag color={priority === 'Cao' ? 'red' : priority === 'Trung bÃ¬nh' ? 'orange' : 'green'}>
+          {priority}
+        </Tag>
+      )
+    },
+    { 
+      title: 'Tráº¡ng thÃ¡i', 
+      dataIndex: 'status', 
+      key: 'status',
+      render: (status: string) => (
+        <Tag color={status === 'HoÃ n thÃ nh' ? 'success' : status === 'Äang xá»­ lÃ½' ? 'processing' : 'default'}>
+          {status}
+        </Tag>
+      )
+    },
+  ];
+
+  return (
+    <div style={{ marginTop: '24px', display: 'flex', gap: '24px' }}>
+      <div style={{ flex: 1, background: '#fff', padding: '24px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+        <h3 style={{ marginBottom: '20px' }}>CÃ´ng viá»‡c gáº§n Ä‘Ã¢y</h3>
+        <Table 
+          columns={columns} 
+          dataSource={tasks} 
+          rowKey="id" 
+          pagination={{ pageSize: 5 }} 
+        />
+      </div>
+    </div>
+  );
+};
+
+export default DataSections;
+
+
+=== frontend\src\components\Header.tsx ===
+import React from 'react';
+import { Layout, Input, Select, Badge, Avatar, Space, Typography } from 'antd';
+import { SearchOutlined, BellOutlined, UserOutlined } from '@ant-design/icons';
+
+const { Header: AntHeader } = Layout;
+const { Title, Text } = Typography;
+
+const Header: React.FC = () => {
+  return (
+    <AntHeader
+      style={{
+        background: '#ffffff',
+        padding: '0 24px',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        borderBottom: '1px solid #f0f0f0',
+        height: '64px',
+        position: 'sticky',
+        top: 0,
+        zIndex: 99,
+      }}
+    >
+      {/* TiÃªu Ä‘á» trang */}
+      <Title level={4} style={{ margin: 0, fontWeight: 700, color: '#1f1f1f' }}>
+        Tá»”NG QUAN DASHBOARD
+      </Title>
+
+      {/* Thanh cÃ´ng cá»¥ bÃªn pháº£i */}
+      <Space size="large" align="center">
+        {/* Ã” tÃ¬m kiáº¿m */}
+        <Input
+          placeholder="TÃ¬m kiáº¿m cÃ´ng viá»‡c, sinh viÃªn..."
+          prefix={<SearchOutlined style={{ color: '#bfbfbf' }} />}
+          style={{ width: 220, borderRadius: '6px' }}
+        />
+
+        {/* Bá»™ lá»c Há»c ká»³ */}
+        <Space size={4}>
+          <Text type="secondary" style={{ fontSize: '13px' }}>Há»c ká»³</Text>
+          <Select defaultValue="hk2" style={{ width: 100 }}>
+            <Select.Option value="hk1">Há»c ká»³ 1</Select.Option>
+            <Select.Option value="hk2">Há»c ká»³ 2</Select.Option>
+          </Select>
+        </Space>
+
+        {/* Bá»™ lá»c NÄƒm há»c */}
+        <Space size={4}>
+          <Text type="secondary" style={{ fontSize: '13px' }}>NÄƒm há»c</Text>
+          <Select defaultValue="2025-2026" style={{ width: 120 }}>
+            <Select.Option value="2024-2025">2024-2025</Select.Option>
+            <Select.Option value="2025-2026">2025-2026</Select.Option>
+          </Select>
+        </Space>
+
+        {/* ChuÃ´ng thÃ´ng bÃ¡o */}
+        <Badge count={3} color="#1677ff">
+          <BellOutlined style={{ fontSize: '20px', cursor: 'pointer', color: '#595959' }} />
+        </Badge>
+
+        {/* Avatar vÃ  ThÃ´ng tin ngÆ°á»i dÃ¹ng */}
+        <Space size="middle" style={{ cursor: 'pointer', marginLeft: '8px' }}>
+          <Avatar icon={<UserOutlined />} style={{ backgroundColor: '#1677ff' }} />
+          <div style={{ display: 'flex', flexDirection: 'column', lineHeight: '1.2' }}>
+            <Text style={{ fontSize: '14px', fontWeight: 600 }}>Nguyá»…n VÄƒn A</Text>
+            <Text type="secondary" style={{ fontSize: '12px' }}>Trá»£ lÃ½ CTSV</Text>
+          </div>
+        </Space>
+      </Space>
+    </AntHeader>
+  );
+};
+
+export default Header;
+
+
+=== frontend\src\components\MonthlyReport.tsx ===
+import React, { useMemo } from 'react';
+
+interface Task {
+  id: number;
+  title: string;
+  deadline: string;
+  priority: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+interface MonthlyReportProps {
+  tasks?: Task[];
+}
+
+const MonthlyReport: React.FC<MonthlyReportProps> = ({ tasks = [] }) => {
+  // Tá»± Ä‘á»™ng tÃ­nh toÃ¡n sá»‘ liá»‡u thá»‘ng kÃª cho thÃ¡ng hiá»‡n táº¡i
+  const stats = useMemo(() => {
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    // Lá»c ra cÃ¡c cÃ´ng viá»‡c cÃ³ deadline rÆ¡i vÃ o thÃ¡ng nÃ y
+    const tasksThisMonth = tasks.filter(task => {
+      if (!task.deadline) return false;
+      const d = new Date(task.deadline);
+      return d.getMonth() === currentMonth && d.getFullYear() === currentYear;
+    });
+
+    return {
+      total: tasksThisMonth.length,
+      completed: tasksThisMonth.filter(t => t.status === 'HoÃ n thÃ nh').length,
+      processing: tasksThisMonth.filter(t => t.status === 'Äang xá»­ lÃ½').length,
+      overdue: tasksThisMonth.filter(t => {
+        if (t.status === 'HoÃ n thÃ nh' || !t.deadline) return false;
+        return new Date(t.deadline) < now;
+      }).length
+    };
+  }, [tasks]);
+
+  const cardStyle = {
+    flex: 1,
+    background: '#fafafa',
+    padding: '16px',
+    borderRadius: '8px',
+    border: '1px solid #f0f0f0',
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: '8px'
+  };
+
+  return (
+    <div style={{ marginTop: '24px', background: '#fff', padding: '24px', borderRadius: '12px', boxShadow: '0 2px 8px rgba(0,0,0,0.05)' }}>
+      <h3 style={{ marginBottom: '20px' }}>BÃ¡o cÃ¡o nhanh / Thá»‘ng kÃª thÃ¡ng nÃ y</h3>
+      <div style={{ display: 'flex', gap: '16px', overflowX: 'auto' }}>
+        
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>Tá»•ng cÃ´ng viá»‡c</span>
+          <h2 style={{ margin: 0, fontSize: '24px' }}>{stats.total}</h2>
+        </div>
+        
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>HoÃ n thÃ nh</span>
+          <h2 style={{ margin: 0, fontSize: '24px' }}>{stats.completed}</h2>
+        </div>
+        
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>Äang xá»­ lÃ½</span>
+          <h2 style={{ margin: 0, fontSize: '24px' }}>{stats.processing}</h2>
+        </div>
+        
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>QuÃ¡ háº¡n</span>
+          <h2 style={{ margin: 0, fontSize: '24px', color: '#f5222d' }}>{stats.overdue}</h2>
+        </div>
+
+        {/* 2 Ã” nÃ y chá» tÃ­ch há»£p API Sinh viÃªn / DLU Proxy */}
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>Há»“ sÆ¡ cáº§n xá»­ lÃ½</span>
+          <h2 style={{ margin: 0, fontSize: '24px' }}>0</h2>
+          <span style={{ color: '#faad14', fontSize: '12px' }}>Chá» API Sinh viÃªn</span>
+        </div>
+        
+        <div style={cardStyle}>
+          <span style={{ color: '#8c8c8c', fontSize: '13px' }}>Há»“ sÆ¡ hoÃ n táº¥t</span>
+          <h2 style={{ margin: 0, fontSize: '24px' }}>0</h2>
+          <span style={{ color: '#faad14', fontSize: '12px' }}>Chá» API Sinh viÃªn</span>
+        </div>
+
+      </div>
+    </div>
+  );
+};
+
+export default MonthlyReport;
+
+
+=== frontend\src\components\Sidebar.tsx ===
+import React from 'react';
+import { Layout, Menu } from 'antd';
+import {
+  DashboardOutlined,
+  UnorderedListOutlined,
+  ApartmentOutlined,
+  UserOutlined,
+  FolderOutlined,
+  BarChartOutlined,
+  BellOutlined,
+  SettingOutlined,
+  ReadOutlined,
+} from '@ant-design/icons';
+import { useNavigate, useLocation } from 'react-router-dom';
+
+const { Sider } = Layout;
+
+// Äá»•i key thÃ nh cÃ¡c Ä‘Æ°á»ng dáº«n tÆ°Æ¡ng á»©ng Ä‘á»ƒ lÃ m Router
+const menuItems = [
+  { key: '/', icon: <DashboardOutlined />, label: 'Tá»•ng quan' },
+  { key: '/cong-viec', icon: <UnorderedListOutlined />, label: 'CÃ´ng viá»‡c' },
+  { key: '/quy-trinh', icon: <ApartmentOutlined />, label: 'Quy trÃ¬nh' },
+  { key: '/sinh-vien', icon: <UserOutlined />, label: 'Sinh viÃªn' },
+  { key: '/ho-so', icon: <FolderOutlined />, label: 'Há»“ sÆ¡' },
+  { key: '/bao-cao', icon: <BarChartOutlined />, label: 'BÃ¡o cÃ¡o' },
+  { key: '/thong-bao', icon: <BellOutlined />, label: 'ThÃ´ng bÃ¡o' },
+  { key: '/cai-dat', icon: <SettingOutlined />, label: 'CÃ i Ä‘áº·t' },
+];
+
+const Sidebar: React.FC = () => {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  return (
+    <Sider
+      theme="light"
+      width={230}
+      style={{
+        height: '100vh',
+        position: 'fixed',
+        left: 0,
+        top: 0,
+        bottom: 0,
+        borderRight: '1px solid #f0f0f0',
+        zIndex: 100,
+      }}
+    >
+      {/* Khu vá»±c Logo vÃ  TÃªn á»©ng dá»¥ng */}
+      <div style={{ padding: '20px 16px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{
+          backgroundColor: '#237804', // Äá»•i sang xanh lÃ¡ E-Office
+          borderRadius: '8px',
+          padding: '8px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+          <ReadOutlined style={{ fontSize: '22px', color: '#ffffff' }} />
+        </div>
+        <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1f1f1f', lineHeight: '1.3' }}>
+          TRá»¢ LÃ<br />CÃ”NG TÃC SINH VIÃŠN
+        </div>
+      </div>
+
+      {/* Thanh Menu Ä‘iá»u hÆ°á»›ng */}
+      <Menu
+        mode="inline"
+        selectedKeys={[location.pathname]} // Tá»± Ä‘á»™ng highlight menu theo URL hiá»‡n táº¡i
+        onClick={(e) => navigate(e.key)} // Chuyá»ƒn trang khi ngÆ°á»i dÃ¹ng báº¥m vÃ o
+        items={menuItems}
+        style={{ borderRight: 0 }}
+      />
+    </Sider>
+  );
+};
+
+export default Sidebar;
+
+
+=== frontend\src\components\StatisticCard.tsx ===
+import React from 'react';
+
+interface TaskStats {
+  processing?: number;
+  pending?: number;
+  overdue?: number;
+  completed?: number;
+}
+
+interface StatisticCardProps {
+  stats?: TaskStats | null;
+}
+
+const StatisticCard: React.FC<StatisticCardProps> = ({ stats }) => {
+  const cardStyle = {
+    flex: 1,
+    background: '#fff',
+    padding: '24px',
+    borderRadius: '12px',
+    boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+    display: 'flex',
+    flexDirection: 'column' as const,
+    gap: '12px'
+  };
+
+  return (
+    <div style={{ display: 'flex', gap: '24px', marginBottom: '24px' }}>
+      <div style={cardStyle}>
+        <span style={{ color: '#8c8c8c', fontSize: '14px' }}>CÃ´ng viá»‡c Ä‘ang xá»­ lÃ½</span>
+        <h2 style={{ margin: 0, fontSize: '28px', color: '#1890ff' }}>{stats?.processing ?? 0}</h2>
+      </div>
+      <div style={cardStyle}>
+        <span style={{ color: '#8c8c8c', fontSize: '14px' }}>CÃ´ng viá»‡c Ä‘áº¿n háº¡n</span>
+        <h2 style={{ margin: 0, fontSize: '28px', color: '#faad14' }}>{stats?.pending ?? 0}</h2>
+      </div>
+      <div style={cardStyle}>
+        <span style={{ color: '#8c8c8c', fontSize: '14px' }}>QuÃ¡ háº¡n</span>
+        <h2 style={{ margin: 0, fontSize: '28px', color: '#f5222d' }}>{stats?.overdue ?? 0}</h2>
+      </div>
+      <div style={cardStyle}>
+        <span style={{ color: '#8c8c8c', fontSize: '14px' }}>HoÃ n thÃ nh</span>
+        <h2 style={{ margin: 0, fontSize: '28px', color: '#52c41a' }}>{stats?.completed ?? 0}</h2>
+      </div>
+    </div>
+  );
+};
+
+export default StatisticCard;
+
+
+=== frontend\src\pages\Dashboard.tsx ===
+import React, { useEffect, useState } from 'react';
+import { Spin } from 'antd';
+import StatisticCard from '../components/StatisticCard';
+import Charts from '../components/Charts';
+import DataSections from '../components/DataSections';
+import MonthlyReport from '../components/MonthlyReport';
+import { getTasks, getTaskStats } from '../services/api';
+
+export interface Task {
+  id: number;
+  title: string;
+  deadline: string;
+  priority: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+export interface TaskStats {
+  processing?: number;
+  pending?: number;
+  overdue?: number;
+  completed?: number;
+}
+
+const Dashboard: React.FC = () => {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [stats, setStats] = useState<TaskStats | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    Promise.all([getTasks(), getTaskStats()])
+      .then(([tasksRes, statsRes]) => {
+        if (tasksRes.success) setTasks(tasksRes.data);
+        if (statsRes.success) setStats(statsRes.data);
+      })
+      .catch((err: Error) => console.error("Lá»—i káº¿t ná»‘i Backend:", err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  if (loading) {
+    return (
+      <div style={{ textAlign: 'center', padding: '50px' }}>
+        <Spin size="large" tip="Äang káº¿t ná»‘i dá»¯ liá»‡u PostgreSQL..." />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <StatisticCard stats={stats} />
+      <Charts tasks={tasks} />
+      <DataSections tasks={tasks} />
+      <MonthlyReport tasks={tasks} />
+    </>
+  );
+};
+
+export default Dashboard;
+
+
+=== frontend\src\pages\Students.tsx ===
+import React, { useState } from 'react';
+import { Table, Input, Select, Button, Tag, Space, Card, message, Modal, Descriptions, Badge } from 'antd';
+import { SearchOutlined, DownloadOutlined, SyncOutlined } from '@ant-design/icons';
+import { syncStudentsByClass } from '../services/api';
+
+const { Option } = Select;
+
+// Bá»• sung Ä‘áº§y Ä‘á»§ cÃ¡c trÆ°á»ng dá»±a theo API
+interface Student {
+  StudentID: string;
+  FirstName: string;
+  LastName: string;
+  ClassStudentID: string;
+  BirthDay: string;
+  Gender: string;
+  ClassRoleID: number;
+  BirthPlace?: string;
+  PermanentResidence?: string;
+  StudyProgramID?: string;
+  IsInClass?: boolean;
+}
+
+const Students: React.FC = () => {
+  const [students, setStudents] = useState<Student[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [selectedClass, setSelectedClass] = useState<string>('ITK47A');
+  
+  // State quáº£n lÃ½ Modal chi tiáº¿t sinh viÃªn
+  const [isModalVisible, setIsModalVisible] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
+
+  const handleSync = async () => {
+    if (selectedClass === 'all') {
+      message.warning('Vui lÃ²ng chá»n má»™t lá»›p cá»¥ thá»ƒ Ä‘á»ƒ Ä‘á»“ng bá»™!');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await syncStudentsByClass(selectedClass);
+      if (res.success) {
+        setStudents(res.data);
+        message.success(`Äá»“ng bá»™ thÃ nh cÃ´ng ${res.data.length} sinh viÃªn lá»›p ${selectedClass}`);
+      } else {
+        message.error(res.message || 'Lá»—i Ä‘á»“ng bá»™ dá»¯ liá»‡u');
+      }
+    } catch (error) {
+      message.error('KhÃ´ng thá»ƒ káº¿t ná»‘i Ä‘áº¿n mÃ¡y chá»§ Backend');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // HÃ m má»Ÿ Modal vÃ  truyá»n dá»¯ liá»‡u sinh viÃªn Ä‘Æ°á»£c chá»n
+  const showStudentDetails = (student: Student) => {
+    setSelectedStudent(student);
+    setIsModalVisible(true);
+  };
+
+  const columns = [
+    { title: 'MSSV', dataIndex: 'StudentID', key: 'StudentID', width: '12%' },
+    { 
+      title: 'Há» vÃ  tÃªn', 
+      key: 'FullName',
+      render: (_: unknown, record: Student) => `${record.LastName} ${record.FirstName}`
+    },
+    { title: 'Lá»›p', dataIndex: 'ClassStudentID', key: 'ClassStudentID', width: '12%' },
+    { title: 'NgÃ y sinh', dataIndex: 'BirthDay', key: 'BirthDay', width: '15%' },
+    { 
+      title: 'Giá»›i tÃ­nh', 
+      dataIndex: 'Gender', 
+      key: 'Gender',
+      width: '10%',
+      render: (gender: string) => (
+        <Tag color={gender === 'Nam' ? 'blue' : 'magenta'}>{gender}</Tag>
+      )
+    },
+    {
+      title: 'Chá»©c vá»¥',
+      dataIndex: 'ClassRoleID',
+      key: 'ClassRoleID',
+      width: '15%',
+      render: (role: number) => (
+        <Tag color={role === 1 ? 'gold' : 'default'}>{role === 1 ? 'Lá»›p trÆ°á»Ÿng' : 'Sinh viÃªn'}</Tag>
+      )
+    },
+    {
+      title: 'Thao tÃ¡c',
+      key: 'action',
+      width: '10%',
+      render: (_: unknown, record: Student) => (
+        <Button 
+          type="link" 
+          style={{ color: '#237804', padding: 0 }} 
+          onClick={() => showStudentDetails(record)}
+        >
+          Chi tiáº¿t
+        </Button>
+      )
+    }
+  ];
+
+  return (
+    <div>
+      <h2 style={{ marginBottom: '20px' }}>Quáº£n lÃ½ Sinh viÃªn & Lá»›p há»c</h2>
+      
+      <Card style={{ marginBottom: '20px', borderRadius: '8px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+        <Space size="middle" wrap>
+          <Input 
+            placeholder="TÃ¬m kiáº¿m theo MSSV hoáº·c TÃªn..." 
+            prefix={<SearchOutlined />} 
+            style={{ width: 300 }}
+          />
+          <Select value={selectedClass} onChange={setSelectedClass} style={{ width: 150 }}>
+            <Option value="all">Táº¥t cáº£ cÃ¡c lá»›p</Option>
+            <Option value="ITK46A">ITK46A</Option>
+            <Option value="ITK46B">ITK46B</Option>
+            <Option value="ITK47A">ITK47A</Option>
+            <Option value="ITK47C">ITK47C</Option>
+            <Option value="ITK48A">ITK48A</Option>
+          </Select>
+          <Button type="primary" icon={<SyncOutlined />} loading={loading} onClick={handleSync}>
+            Äá»“ng bá»™ tá»« DLU Proxy
+          </Button>
+          <Button icon={<DownloadOutlined />}>
+            Xuáº¥t Excel
+          </Button>
+        </Space>
+      </Card>
+
+      <Card style={{ borderRadius: '8px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+        <Table 
+          columns={columns} 
+          dataSource={students} 
+          rowKey="StudentID" 
+          loading={loading}
+          pagination={{ pageSize: 10 }}
+        />
+      </Card>
+
+      {/* Modal chi tiáº¿t há»“ sÆ¡ sinh viÃªn */}
+      <Modal
+        title={<div style={{ fontSize: '18px', color: '#237804', marginBottom: '16px' }}>Há»“ sÆ¡ sinh viÃªn</div>}
+        open={isModalVisible}
+        onCancel={() => setIsModalVisible(false)}
+        footer={[
+          <Button key="close" onClick={() => setIsModalVisible(false)}>
+            ÄÃ³ng
+          </Button>
+        ]}
+        width={700}
+      >
+        {selectedStudent && (
+          <Descriptions bordered column={2} size="small" labelStyle={{ width: '130px', background: '#fafafa', fontWeight: 500 }}>
+            <Descriptions.Item label="Há» vÃ  tÃªn" span={2}>
+              <strong style={{ fontSize: '15px' }}>{`${selectedStudent.LastName} ${selectedStudent.FirstName}`}</strong>
+            </Descriptions.Item>
+            <Descriptions.Item label="MÃ£ sá»‘ SV">{selectedStudent.StudentID}</Descriptions.Item>
+            <Descriptions.Item label="Lá»›p">{selectedStudent.ClassStudentID}</Descriptions.Item>
+            <Descriptions.Item label="Giá»›i tÃ­nh">{selectedStudent.Gender}</Descriptions.Item>
+            <Descriptions.Item label="NgÃ y sinh">{selectedStudent.BirthDay}</Descriptions.Item>
+            <Descriptions.Item label="Chá»©c vá»¥">
+              {selectedStudent.ClassRoleID === 1 ? <Tag color="gold">Lá»›p trÆ°á»Ÿng</Tag> : 'Sinh viÃªn'}
+            </Descriptions.Item>
+            <Descriptions.Item label="Tráº¡ng thÃ¡i">
+              {selectedStudent.IsInClass ? (
+                <Badge status="success" text="Äang theo há»c" />
+              ) : (
+                <Badge status="error" text="ÄÃ£ nghá»‰ / Báº£o lÆ°u" />
+              )}
+            </Descriptions.Item>
+            <Descriptions.Item label="ChÆ°Æ¡ng trÃ¬nh ÄT" span={2}>
+              {selectedStudent.StudyProgramID || '---'}
+            </Descriptions.Item>
+            <Descriptions.Item label="NÆ¡i sinh" span={2}>
+              {selectedStudent.BirthPlace || '---'}
+            </Descriptions.Item>
+            <Descriptions.Item label="ThÆ°á»ng trÃº" span={2}>
+              {selectedStudent.PermanentResidence || '---'}
+            </Descriptions.Item>
+          </Descriptions>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default Students;
+
+
+=== frontend\src\services\api.ts ===
+// frontend/src/services/api.ts
+import axios from 'axios';
+
+const API_BASE_URL = 'http://localhost:5000/api';
+
+// HÃ m láº¥y danh sÃ¡ch cÃ´ng viá»‡c[cite: 1, 2]
+export const getTasks = async () => {
+  const response = await axios.get(`${API_BASE_URL}/tasks`);
+  return response.data;
+};
+
+// HÃ m láº¥y sá»‘ liá»‡u thá»‘ng kÃª[cite: 1]
+export const getTaskStats = async () => {
+  const response = await axios.get(`${API_BASE_URL}/tasks/stats`);
+  return response.data;
+};
+
+export const syncStudentsByClass = async (classId: string) => {
+  const response = await axios.post(`${API_BASE_URL}/students/sync`, { classId });
+  return response.data;
+};
+
+
+=== frontend\src\App.tsx ===
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Layout, ConfigProvider } from 'antd';
+import Sidebar from './components/Sidebar';
+import Header from './components/Header';
+import Dashboard from './pages/Dashboard';
+import Students from './pages/Students'; // Ta sáº½ táº¡o file nÃ y á»Ÿ bÆ°á»›c sau
+
+const { Content } = Layout;
+
+const App: React.FC = () => {
+  return (
+    // Ghi Ä‘Ã¨ tÃ´ng mÃ u chá»§ Ä‘áº¡o thÃ nh Xanh lÃ¡ (giá»‘ng E-Office DLU)[cite: 13]
+    <ConfigProvider theme={{ token: { colorPrimary: '#237804', colorInfo: '#237804' } }}>
+      <Router>
+        <Layout style={{ minHeight: '100vh', background: '#f4f7fb' }}>
+          <Sidebar />
+          <Layout style={{ marginLeft: 230, background: '#f4f7fb' }}>
+            <Header />
+            <Content style={{ padding: '24px', background: '#f4f7fb' }}>
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/sinh-vien" element={<Students />} />
+              </Routes>
+            </Content>
+          </Layout>
+        </Layout>
+      </Router>
+    </ConfigProvider>
+  );
+};
+
+export default App;
+
+
+=== frontend\src\main.tsx ===
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+
+
+=== frontend\src\mockData.ts ===
+// Dá»¯ liá»‡u cho 5 tháº» thá»‘ng kÃª trÃªn cÃ¹ng
+export const statsData = [
+  { title: 'CÃ´ng viá»‡c Ä‘ang xá»­ lÃ½', value: 28, change: '+12%', isUp: true, subText: 'so vá»›i tuáº§n trÆ°á»›c' },
+  { title: 'CÃ´ng viá»‡c Ä‘áº¿n háº¡n', value: 11, change: '+10%', isUp: true, subText: 'so vá»›i tuáº§n trÆ°á»›c' },
+  { title: 'QuÃ¡ háº¡n', value: 5, change: '-25%', isUp: false, subText: 'so vá»›i tuáº§n trÆ°á»›c' },
+  { title: 'Há»“ sÆ¡ chá» xá»­ lÃ½', value: 36, change: '+8%', isUp: true, subText: 'so vá»›i tuáº§n trÆ°á»›c' },
+  { title: 'HoÃ n thÃ nh thÃ¡ng nÃ y', value: 72, change: '+15%', isUp: true, subText: 'so vá»›i tuáº§n trÆ°á»›c' },
+];
+
+// Dá»¯ liá»‡u cho Biá»ƒu Ä‘á»“ cá»™t chá»“ng (Tiáº¿n Ä‘á»™ cÃ´ng viá»‡c theo tuáº§n)
+export const weeklyProgressData = [
+  { week: 'Week 14', new: 12, processing: 8, completed: 18 },
+  { week: 'Week 15', new: 18, processing: 10, completed: 16 },
+  { week: 'Week 16', new: 16, processing: 11, completed: 15 },
+  { week: 'Week 17', new: 17, processing: 8, completed: 14 },
+  { week: 'Week 18', new: 14, processing: 9, completed: 15 },
+  { week: 'Week 19', new: 18, processing: 13, completed: 14 },
+  { week: 'Week 20', new: 11, processing: 5, completed: 20 },
+];
+
+// Dá»¯ liá»‡u cho Biá»ƒu Ä‘á»“ trÃ²n (CÆ¡ cáº¥u tráº¡ng thÃ¡i cÃ´ng viá»‡c)
+export const taskStatusData = [
+  { name: 'Äang xá»­ lÃ½', value: 20, color: '#1677ff' },
+  { name: 'HoÃ n thÃ nh', value: 18, color: '#52c41a' },
+  { name: 'Chá» pháº£n há»“i', value: 18, color: '#faad14' },
+  { name: 'Má»›i', value: 18, color: '#ff7a45' },
+];
+
+// Dá»¯ liá»‡u cho Báº£ng "CÃ´ng viá»‡c gáº§n Ä‘Ã¢y"
+export const recentTasksData = [
+  { key: '1', name: 'RÃ  soÃ¡t minh chá»©ng rÃ¨n luyá»‡n HK2', deadline: '20/05/2026', priority: 'Cao', assignee: 'Nguyá»…n VÄƒn A', status: 'Chá» pháº£n há»“i' },
+  { key: '2', name: 'Thá»‘ng kÃª sinh viÃªn thi tá»‘t nghiá»‡p', deadline: '17/05/2026', priority: 'Cao', assignee: 'LÃª VÄƒn B', status: 'Äang xá»­ lÃ½' },
+  { key: '3', name: 'Thá»‘ng kÃª sinh viÃªn thi tá»‘t nghiá»‡p', deadline: '12/05/2026', priority: 'Cao', assignee: 'LÃª VÄƒn C', status: 'Äang xá»­ lÃ½' },
+  { key: '4', name: 'Thá»‘ng kÃª sinh viÃªn thi tá»‘t nghiá»‡p', deadline: '17/05/2026', priority: 'Trung bÃ¬nh', assignee: 'LÃª VÄƒn D', status: 'Äang xá»­ lÃ½' },
+];
+
+// Dá»¯ liá»‡u cho Danh sÃ¡ch "CÃ´ng viá»‡c sáº¯p Ä‘áº¿n háº¡n"
+export const upcomingTasksData = [
+  { id: '1', title: 'XÃ©t há»c bá»•ng khuyáº¿n khÃ­ch HK2', deadline: '20/05' },
+  { id: '2', title: 'XÃ¡c nháº­n SV vay vá»‘n NHCSXH', deadline: '22/05' },
+  { id: '3', title: 'XÃ¡c nháº­n SV vay vá»‘n NHCSXH', deadline: '21/05' },
+  { id: '4', title: 'Xá»­ lÃ½ Ä‘Æ¡n xin báº£o lÆ°u HÄ', deadline: '27/05' },
+  { id: '5', title: 'RÃ  soÃ¡t minh chá»©ng rÃ¨n luyá»‡n HK2', deadline: '28/05' },
+];
+
+// Dá»¯ liá»‡u cho Báº£ng "Danh sÃ¡ch sinh viÃªn / há»“ sÆ¡ cáº§n chÃº Ã½"
+export const studentAttentionData = [
+  { key: '1', name: 'Huá»³nh Tuáº¥n Long', mssv: '2347C035', class: 'ITK47C', status: 'Thiáº¿u thÃ´ng tin' },
+  { key: '2', name: 'Huá»³nh Tuáº¥n Long', mssv: '2347C035', class: 'ITK47C', status: 'Thiáº¿u thÃ´ng tin' },
+];
+
+// Dá»¯ liá»‡u cho Khá»‘i "BÃ¡o cÃ¡o nhanh / Thá»‘ng kÃª theo thÃ¡ng" á»Ÿ chÃ¢n trang
+export const monthlyReportData = [
+  { title: 'Tá»•ng cÃ´ng viá»‡c', value: 120, change: '+18% so vá»›i thÃ¡ng trÆ°á»›c', type: 'total' },
+  { title: 'HoÃ n thÃ nh', value: 72, change: '+15% so vá»›i thÃ¡ng trÆ°á»›c', type: 'completed' },
+  { title: 'Äang xá»­ lÃ½', value: 38, change: '+8% so vá»›i thÃ¡ng trÆ°á»›c', type: 'processing' },
+  { title: 'QuÃ¡ háº¡n', value: 10, change: '-25% so vá»›i thÃ¡ng trÆ°á»›c', type: 'overdue' },
+  { title: 'Há»“ sÆ¡ xá»­ lÃ½', value: 150, change: '+12% so vá»›i thÃ¡ng trÆ°á»›c', type: 'pending' },
+  { title: 'Há»“ sÆ¡ xá»­ lÃ½', value: 72, change: '+15% so vá»›i thÃ¡ng trÆ°á»›c', type: 'done' },
+];
+
+
+=== backend\src\config\db.js ===
+const { Pool } = require('pg');
+require('dotenv').config();
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: {
+    rejectUnauthorized: false // Báº¯t buá»™c khi káº¿t ná»‘i vá»›i Supabase/Neon
+  }
+});
+
+pool.connect((err, client, release) => {
+  if (err) {
+    return console.error('Lá»—i káº¿t ná»‘i PostgreSQL:', err.stack);
+  }
+  console.log('âœ… Káº¿t ná»‘i thÃ nh cÃ´ng tá»›i PostgreSQL Online!');
+  release();
+});
+
+module.exports = pool;
+
+
+=== backend\src\server.js ===
+// backend/src/server.js
+const express = require('express');
+const cors = require('cors');
+const axios = require('axios');
+require('dotenv').config();
+const pool = require('./config/db'); // File káº¿t ná»‘i PostgreSQL Supabase
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+// API Ä‘á»“ng bá»™ sinh viÃªn tá»« DLU Proxy
+app.post('/api/students/sync', async (req, res) => {
+  const { classId } = req.body;
+
+  if (!classId || classId === 'all') {
+    return res.status(400).json({ success: false, message: 'Vui lÃ²ng chá»n má»™t mÃ£ lá»›p cá»¥ thá»ƒ.' });
+  }
+
+  // 1. In ra Terminal Ä‘á»ƒ kiá»ƒm tra xem Backend Ä‘Ã£ Ä‘á»c Ä‘Æ°á»£c API Key chÆ°a
+  console.log("ðŸ”¥ Äang kiá»ƒm tra API Key:", process.env.DLU_API_KEY ? "ÄÃ£ nháº­n Ä‘Æ°á»£c Key" : "Lá»–I: ChÆ°a cÃ³ Key (Undefined)");
+  console.log("ðŸ”¥ Lá»›p cáº§n Ä‘á»“ng bá»™:", classId);
+
+  try {
+    const response = await axios.post(
+      'https://quan-ly-dao-tao-api.nguyentronghieu.io.vn/api/v1/LayDanhSachSinhVienTheoLop',
+      { Id: classId }, // Payload truyá»n lÃªn
+      {
+        headers: {
+          'X-API-KEY': process.env.DLU_API_KEY,
+          'Content-Type': 'application/json'
+        }
+      }
+    );
+
+    const students = response.data.body || [];
+
+    if (students.length === 0) {
+      return res.json({ success: true, message: 'KhÃ´ng cÃ³ dá»¯ liá»‡u sinh viÃªn cho lá»›p nÃ y.', data: [] });
+    }
+    
+    const queries = students.map(student => {
+      const query = `
+        INSERT INTO students (
+          student_id, first_name, last_name, class_id, birth_day, gender, 
+          role_id, birth_place, permanent_residence, study_program_id, is_in_class
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+        ON CONFLICT (student_id) 
+        DO UPDATE SET 
+          first_name = EXCLUDED.first_name,
+          last_name = EXCLUDED.last_name,
+          class_id = EXCLUDED.class_id,
+          birth_day = EXCLUDED.birth_day,
+          gender = EXCLUDED.gender,
+          role_id = EXCLUDED.role_id,
+          birth_place = EXCLUDED.birth_place,
+          permanent_residence = EXCLUDED.permanent_residence,
+          study_program_id = EXCLUDED.study_program_id,
+          is_in_class = EXCLUDED.is_in_class,
+          updated_at = CURRENT_TIMESTAMP;
+      `;
+      const values = [
+        student.StudentID,
+        student.FirstName,
+        student.LastName,
+        student.ClassStudentID,
+        student.BirthDay,
+        student.Gender,
+        student.ClassRoleID,
+        student.BirthPlace,
+        student.PermanentResidence,
+        student.StudyProgramID,
+        student.IsInClass
+      ];
+      return pool.query(query, values);
+    });
+
+    // Chá» táº¥t cáº£ cÃ¡c lá»‡nh INSERT hoÃ n táº¥t
+    await Promise.all(queries);
+
+    console.log(`âœ… ÄÃ£ lÆ°u/cáº­p nháº­t thÃ nh cÃ´ng ${students.length} sinh viÃªn lá»›p ${classId} vÃ o Database!`);
+    res.json({ success: true, data: students });
+    
+  } catch (err) {
+    const errorDetails = err.response?.data || err.message;
+    console.error("âŒ Lá»—i Ä‘á»“ng bá»™ Database:", errorDetails);
+    res.status(500).json({ success: false, message: 'Lá»—i khi lÆ°u dá»¯ liá»‡u vÃ o há»‡ thá»‘ng', details: errorDetails });
+  }
+});
+
+// 1. API láº¥y danh sÃ¡ch toÃ n bá»™ cÃ´ng viá»‡c
+app.get('/api/tasks', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM tasks ORDER BY created_at DESC');
+    res.json({ success: true, data: result.rows });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// 2. API láº¥y thá»‘ng kÃª tá»•ng quan sá»‘ lÆ°á»£ng cÃ´ng viá»‡c
+app.get('/api/tasks/stats', async (req, res) => {
+  try {
+    const query = `
+      SELECT 
+        COUNT(*) FILTER (WHERE status = 'Äang xá»­ lÃ½') AS processing,
+        COUNT(*) FILTER (WHERE status = 'Má»›i') AS pending,
+        COUNT(*) FILTER (WHERE status = 'QuÃ¡ háº¡n') AS overdue,
+        COUNT(*) FILTER (WHERE status = 'HoÃ n thÃ nh') AS completed
+      FROM tasks;
+    `;
+    const result = await pool.query(query);
+    res.json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`ðŸš€ Server Backend running on http://localhost:${PORT}`));

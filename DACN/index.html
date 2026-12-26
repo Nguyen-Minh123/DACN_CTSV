@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Quản lý Công tác Sinh viên - DLU</title>
+    
+    <!-- Tích hợp Bootstrap 5 cho bố cục (Layout) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Tích hợp Font Awesome cho Icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- CSS tuỳ chỉnh (Custom CSS) -->
+    <style>
+        :root {
+            /* Tông màu Xanh lá thông đặc trưng của Đại học Đà Lạt (DLU) */
+         --dlu-green: #a8cf69;       
+            --dlu-green-light: #96bd58; /* Một màu đậm hơn chút xíu để tạo hiệu ứng hover */
+            --dlu-orange: #ff9900;      
+            --bg-color: #f4f6f9;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 14px;
+        }
+
+        /* ----- HEADER ----- */
+        .top-header {
+            background-color: #ffffff;
+            padding: 15px 0;
+            border-bottom: 3px solid var(--dlu-green);
+        }
+        .header-title {
+            color: var(--dlu-green);
+            font-weight: bold;
+            font-size: 22px;
+            margin: 0;
+            text-transform: uppercase;
+        }
+        .header-subtitle {
+            color: #555;
+            font-size: 14px;
+            margin: 0;
+        }
+        
+        /* ----- NAVBAR ----- */
+        .navbar {
+            background-color: var(--dlu-green);
+            padding: 0;
+        }
+        .navbar-dark .navbar-nav .nav-link {
+            color: #ffffff;
+            padding: 12px 20px;
+            font-weight: 500;
+        }
+        .navbar-dark .navbar-nav .nav-link:hover, 
+        .navbar-dark .navbar-nav .nav-link.active {
+            background-color: rgba(255,255,255,0.2);
+            border-bottom: 3px solid var(--dlu-orange); /* Điểm nhấn viền cam khi chọn menu */
+        }
+
+        /* ----- MAIN CONTENT ----- */
+        .content-wrapper {
+            margin-top: 25px;
+            min-height: 60vh;
+        }
+        .card {
+            border-radius: 4px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid #ddd;
+        }
+        .card-header {
+            background-color: var(--dlu-green);
+            color: #ffffff;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 14px;
+        }
+        
+        /* Cấu trúc bảng (Table) */
+        .table thead th {
+            background-color: #e9ecef;
+            color: #000; /* <-- Đổi từ var(--dlu-green) thành #000 ở dòng này */
+            font-weight: bold;
+            border-bottom: 2px solid var(--dlu-green);
+        }
+
+        /* Nút bấm (Button) tuỳ chỉnh */
+        .btn-dlu {
+            background-color: var(--dlu-green);
+            color: white;
+        }
+        .btn-dlu:hover {
+            background-color: var(--dlu-green-light);
+            color: white;
+        }
+
+        /* ----- FOOTER ----- */
+        .footer {
+            background-color: var(--dlu-green);
+            color: #ffffff;
+            padding: 20px 0;
+            margin-top: 40px;
+            font-size: 13px;
+        }
+        .footer-line {
+            border-top: 1px solid rgba(255,255,255,0.2);
+            margin: 15px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. HEADER LOGO & TIÊU ĐỀ -->
+    <header class="top-header">
+        <div class="container d-flex align-items-center">
+            <!-- Logo DLU -->
+            <img src="https://dlu.edu.vn/wp-content/uploads/2019/11/logo-dlu-n.png" alt="DLU Logo" height="60" class="me-3">
+            <div>
+                <h1 class="header-title">Hệ thống Quản lý Công tác Sinh viên</h1>
+                <p class="header-subtitle">Trường Đại học Đà Lạt</p>
+            </div>
+            <div class="ms-auto text-end">
+                <span class="text-muted"><i class="fas fa-clock text-success"></i> <span id="currentTime"></span></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. THANH MENU (NAVBAR) -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-toggle="target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="#"><i class="fas fa-home"></i> Trang chủ</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-bullhorn"></i> Thông báo từ API</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-tasks"></i> Công việc của tôi</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-chart-bar"></i> Báo cáo & Thống kê</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item">
+                        <a class="nav-link" href="#"><i class="fas fa-user-circle"></i> Đăng nhập</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 3. NỘI DUNG CHÍNH -->
+    <div class="container content-wrapper">
+        <div class="row">
+            
+            <!-- Cột bên trái: Menu cá nhân / Thông tin -->
+            <div class="col-md-3 mb-4">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="fas fa-bars"></i> CHỨC NĂNG QUẢN LÝ
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <a href="#" class="list-group-item list-group-item-action"><i class="fas fa-calendar-alt text-success me-2"></i> Lập lịch tự động</a>
+                        <a href="#" class="list-group-item list-group-item-action"><i class="fas fa-envelope text-success me-2"></i> Cấu hình Email nhắc nhở</a>
+                        <a href="#" class="list-group-item list-group-item-action"><i class="fas fa-users text-success me-2"></i> Phân công Giảng viên / Lớp</a>
+                        <a href="#" class="list-group-item list-group-item-action"><i class="fas fa-cogs text-secondary me-2"></i> Cài đặt hệ thống</a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột bên phải: Hiển thị dữ liệu -->
+            <div class="col-md-9">
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="fas fa-bell"></i> DANH SÁCH THÔNG BÁO CTSV (MÔ PHỎNG)</span>
+                        <button class="btn btn-sm btn-light" style="color: var(--dlu-green); font-weight: bold;" onclick="loadMockAPI()">
+                            <i class="fas fa-sync-alt"></i> Tải dữ liệu API
+                        </button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover table-striped mb-0 text-center align-middle" id="apiTable">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">STT</th>
+                                        <th width="45%">Tiêu đề thông báo</th>
+                                        <th width="20%">Thời hạn (Deadline)</th>
+                                        <th width="15%">Trạng thái Email</th>
+                                        <th width="15%">Thao tác</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="apiTableBody">
+                                    <tr>
+                                        <td colspan="5" class="text-muted py-4">Chưa có dữ liệu. Vui lòng bấm "Tải dữ liệu API".</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 4. FOOTER -->
+    <footer class="footer">
+        <div class="container text-center">
+            <h6 class="text-uppercase fw-bold text-warning">TRƯỜNG ĐẠI HỌC ĐÀ LẠT - PHÒNG CÔNG TÁC SINH VIÊN</h6>
+            <p class="mb-1">Địa chỉ: 01 Phù Đổng Thiên Vương, Phường 8, TP. Đà Lạt, Lâm Đồng</p>
+            <p class="mb-0">Email: info@dlu.edu.vn | Điện thoại: 0263.3822.246</p>
+            <div class="footer-line"></div>
+            <p class="mb-0 text-white-50">Hệ thống Số hóa quy trình làm việc Trợ lý CTSV - Đồ án chuyên ngành</p>
+        </div>
+    </footer>
+
+    <!-- Tích hợp Bootstrap JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+    <!-- SCRIPT -->
+    <script>
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('currentTime').innerText = now.toLocaleString('vi-VN');
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        function loadMockAPI() {
+            const tableBody = document.getElementById('apiTableBody');
+            tableBody.innerHTML = `<tr><td colspan="5" style="color: var(--dlu-green);"><i class="fas fa-spinner fa-spin"></i> Đang kết nối tới Outfit API...</td></tr>`;
+            
+            setTimeout(() => {
+                const mockData = [
+                    { id: 1, title: "Thông báo Đánh giá điểm rèn luyện Học kỳ I", deadline: "Cuối tuần này (Thứ 7)", emailStatus: "Đã gửi", color: "success" },
+                    { id: 2, title: "Danh sách sinh viên bị cảnh báo học vụ", deadline: "3 ngày nữa", emailStatus: "Chờ gửi", color: "warning" },
+                    { id: 3, title: "Thông báo nộp sổ sinh viên ngoại trú", deadline: "Quá hạn", emailStatus: "Lỗi", color: "danger" }
+                ];
+
+                let html = '';
+                mockData.forEach((item, index) => {
+                    html += `
+                        <tr>
+                            <td>${index + 1}</td>
+                            <td class="text-start fw-bold" style="color: var(--dlu-green);">${item.title}</td>
+                            <td><span class="badge bg-${item.color}">${item.deadline}</span></td>
+                            <td>${item.emailStatus}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-success" title="Xem chi tiết"><i class="fas fa-eye"></i></button>
+                                <button class="btn btn-sm btn-outline-warning" title="Thiết lập lịch gửi"><i class="fas fa-clock"></i></button>
+                            </td>
+                        </tr>
+                    `;
+                });
+                tableBody.innerHTML = html;
+            }, 1500);
+        }
+    </script>
+</body>
+</html>

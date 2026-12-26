@@ -1,0 +1,19 @@
+Sau khi kiểm tra file database-script.md và đối chiếu trực tiếp với mã nguồn đang chạy ở backend (backend/src/server.js trên nhánh main), mình nhận thấy database schema trong file script đã bị cũ và chưa cập nhật đầy đủ so với code thực tế.
+
+Có khá nhiều điểm sai lệch, cụ thể là các bảng và cột mới đã được thêm vào code nhưng chưa được bổ sung vào file database-script.md:
+
+1. Các bảng (Tables) đang bị thiếu trong script:
+
+Bảng users: Dùng để lưu thông tin tài khoản đăng nhập admin (JWT).
+Bảng task_recipients: Lưu danh sách người nhận (chủ trì / phối hợp) của từng công việc. Các trường hiện có: recipient_email, recipient_name, recipient_group, kind.
+Bảng cc_contacts: Lưu danh bạ người nhận CC (như Ban giám hiệu, các khoa). Các trường hiện có: name, email.
+
+2. Các trường (Columns) bị thiếu trong các bảng hiện tại:
+
+Bảng tasks: Thiếu các cột task_type, ref_doc_number (Số/ký hiệu văn bản), ref_issue_date (Ngày ban hành), remind_before_days (Số ngày nhắc nhở trước hạn).
+Bảng email_reminders: Thiếu các cột send_type và kind.
+Bảng classes: Code hiện tại đang có tính năng lưu cả email của lớp (dùng khi gửi nhắc việc), nhưng script chưa có cột này.
+
+Đánh giá: Nếu áp dụng nguyên file database-script.md vào database Supabase hiện tại, backend chắc chắn sẽ bị lỗi (crash) khi gọi các API liên quan đến login, danh sách người nhận, thông báo CC hay tạo công việc mới.
+
+Đề xuất: Chúng ta nên cập nhật lại file database-script.md ngay bây giờ để nó phản ánh đúng 100% database schema đang được sử dụng trong backend, đảm bảo mọi thứ đồng nhất trước khi phát triển tiếp các tính năng khác. Bạn có muốn mình tiến hành sửa file này luôn không?

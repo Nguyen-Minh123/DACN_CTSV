@@ -1,0 +1,821 @@
+﻿diff --git a/backend/src/server.js b/backend/src/server.js
+index 4fb2cf3..36be978 100644
+--- a/backend/src/server.js
++++ b/backend/src/server.js
+@@ -9,6 +9,26 @@ const app = express();
+ app.use(cors());
+ app.use(express.json());
+ 
++const multer = require('multer');
++const path = require('path');
++const fs = require('fs');
++
++// Tß║ío th╞░ mß╗Ñc 'uploads' nß║┐u ch╞░a tß╗ôn tß║íi ─æß╗â chß╗⌐a file PDF/Word
++const uploadDir = path.join(__dirname, 'uploads');
++if (!fs.existsSync(uploadDir)) {
++  fs.mkdirSync(uploadDir, { recursive: true });
++}
++
++// Cß║Ñu h├¼nh Multer ─æß╗â ─æß╗òi t├¬n file tr├ính tr├╣ng lß║╖p
++const storage = multer.diskStorage({
++  destination: (req, file, cb) => cb(null, uploadDir),
++  filename: (req, file, cb) => cb(null, Date.now() + '-' + Buffer.from(file.originalname, 'latin1').toString('utf8'))
++});
++const upload = multer({ storage: storage });
++
++// Mß╗ƒ public th╞░ mß╗Ñc uploads ─æß╗â Frontend c├│ thß╗â click v├áo xem/tß║úi file
++app.use('/uploads', express.static(uploadDir));
++
+ // API ─æß╗ông bß╗Ö sinh vi├¬n tß╗½ DLU Proxy
+ app.post('/api/students/sync', async (req, res) => {
+   const { classId } = req.body;
+@@ -94,22 +114,13 @@ app.post('/api/students/sync', async (req, res) => {
+   }
+ });
+ 
+-// 1. API lß║Ñy danh s├ích to├án bß╗Ö c├┤ng viß╗çc
+-app.get('/api/tasks', async (req, res) => {
+-  try {
+-    const result = await pool.query('SELECT * FROM tasks ORDER BY created_at DESC');
+-    res.json({ success: true, data: result.rows });
+-  } catch (err) {
+-    res.status(500).json({ success: false, message: err.message });
+-  }
+-});
+-
+ // 2. API lß║Ñy thß╗æng k├¬ tß╗òng quan sß╗æ l╞░ß╗úng c├┤ng viß╗çc
++// Status chuß║⌐n (┬º3.1): Mß╗¢i tß║ío / ─É├ú soß║ín / ─É├ú gß╗¡i / Chß╗¥ phß║ún hß╗ôi / ─Éang xß╗¡ l├╜ / Ho├án th├ánh / Qu├í hß║ín
+ app.get('/api/tasks/stats', async (req, res) => {
+   try {
+     const query = `
+-      SELECT 
+-        COUNT(*) FILTER (WHERE status = '─Éang xß╗¡ l├╜' OR status = 'Mß╗¢i') AS processing,
++      SELECT
++        COUNT(*) FILTER (WHERE status IN ('Mß╗¢i', 'Mß╗¢i tß║ío', '─Éang xß╗¡ l├╜', '─É├ú soß║ín', '─É├ú gß╗¡i', 'Chß╗¥ phß║ún hß╗ôi')) AS processing,
+         COUNT(*) FILTER (
+           WHERE status != 'Ho├án th├ánh' 
+           AND deadline::date >= CURRENT_DATE 
+@@ -280,22 +291,25 @@ app.get('/api/tasks', async (req, res) => {
+ });
+ 
+ app.post('/api/tasks', async (req, res) => {
+-  const { title, content, deadline, priority, status, source, semester } = req.body;
++  const { title, content, deadline, priority, status, source, semester, task_type, ref_doc_number, ref_issue_date, remind_before_days } = req.body;
+   try {
+     const result = await pool.query(
+-      'INSERT INTO tasks (title, content, deadline, priority, status, source, semester) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
+-      [title, content, deadline, priority || 'B├¼nh th╞░ß╗¥ng', status || 'Mß╗¢i', source || 'Thß╗º c├┤ng', semester]
++      `INSERT INTO tasks (title, content, deadline, priority, status, source, semester, task_type, ref_doc_number, ref_issue_date, remind_before_days)
++       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
++      [title, content, deadline, priority || 'B├¼nh th╞░ß╗¥ng', status || 'Mß╗¢i tß║ío', source || 'Thß╗º c├┤ng', semester, task_type || 'ThongBaoDon', ref_doc_number || null, ref_issue_date || null, remind_before_days ?? 0]
+     );
+     res.json({ success: true, data: result.rows[0] });
+   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+ });
+ 
+ app.put('/api/tasks/:id', async (req, res) => {
+-  const { title, content, deadline, priority, status, source, semester } = req.body;
++  const { title, content, deadline, priority, status, source, semester, task_type, ref_doc_number, ref_issue_date, remind_before_days } = req.body;
+   try {
+     await pool.query(
+-      'UPDATE tasks SET title=$1, content=$2, deadline=$3, priority=$4, status=$5, source=$6, semester=$7, updated_at=CURRENT_TIMESTAMP WHERE id=$8',
+-      [title, content, deadline, priority, status, source, semester, req.params.id]
++      `UPDATE tasks SET title=$1, content=$2, deadline=$3, priority=$4, status=$5, source=$6, semester=$7,
++        task_type=COALESCE($8, task_type), ref_doc_number=$9, ref_issue_date=$10,
++        remind_before_days=COALESCE($11, remind_before_days), updated_at=CURRENT_TIMESTAMP WHERE id=$12`,
++      [title, content, deadline, priority, status, source, semester, task_type || null, ref_doc_number || null, ref_issue_date || null, remind_before_days ?? null, req.params.id]
+     );
+     res.json({ success: true });
+   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+@@ -308,5 +322,113 @@ app.delete('/api/tasks/:id', async (req, res) => {
+   } catch (err) { res.status(500).json({ success: false, message: err.message }); }
+ });
+ 
++// === QUß║óN L├¥ Tß║¼P TIN ─É├ìNH K├êM (TASK ATTACHMENTS) ===
++// 1. Lß║Ñy danh s├ích file ─æ├¡nh k├¿m cß╗ºa 1 c├┤ng viß╗çc
++app.get('/api/tasks/:taskId/attachments', async (req, res) => {
++  try {
++    const result = await pool.query('SELECT * FROM task_attachments WHERE task_id = $1', [req.params.taskId]);
++    res.json({ success: true, data: result.rows });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// 2. L╞░u Link Google Docs / Trang t├¡nh
++app.post('/api/tasks/:taskId/attachments/link', async (req, res) => {
++  try {
++    const result = await pool.query(
++      'INSERT INTO task_attachments (task_id, file_name, file_url, file_type) VALUES ($1, $2, $3, $4) RETURNING *',
++      [req.params.taskId, '─É╞░ß╗¥ng dß║½n T├ái liß╗çu / Trang t├¡nh (Google Drive)', req.body.file_url, 'link']
++    );
++    res.json({ success: true, data: result.rows[0] });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// 3. Upload File (PDF, Word) l╞░u v├áo local m├íy
++app.post('/api/tasks/:taskId/attachments/file', upload.array('files'), async (req, res) => {
++  try {
++    const taskId = req.params.taskId;
++    const attachments = [];
++    
++    for (const file of req.files) {
++      const fileUrl = `${req.protocol}://${req.get('host')}/uploads/${file.filename}`;
++      const result = await pool.query(
++        'INSERT INTO task_attachments (task_id, file_name, file_url, file_size, file_type) VALUES ($1, $2, $3, $4, $5) RETURNING *',
++        [taskId, Buffer.from(file.originalname, 'latin1').toString('utf8'), fileUrl, file.size.toString(), file.mimetype]
++      );
++      attachments.push(result.rows[0]);
++    }
++    res.json({ success: true, data: attachments });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// 4. X├│a file ─æ├¡nh k├¿m
++app.delete('/api/attachments/:id', async (req, res) => {
++  try {
++    await pool.query('DELETE FROM task_attachments WHERE id = $1', [req.params.id]);
++    res.json({ success: true });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// === NG╞»ß╗£I NHß║¼N EMAIL THß║¼T (┬º3.1: kh├íc "N╞íi nhß║¡n" cß╗ºa eOffice) ===
++app.get('/api/tasks/:taskId/recipients', async (req, res) => {
++  try {
++    const result = await pool.query('SELECT * FROM task_recipients WHERE task_id = $1 ORDER BY id', [req.params.taskId]);
++    res.json({ success: true, data: result.rows });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++app.post('/api/tasks/:taskId/recipients', async (req, res) => {
++  const { recipient_email, recipient_name, recipient_group } = req.body;
++  if (!recipient_email) return res.status(400).json({ success: false, message: 'Thiß║┐u email ng╞░ß╗¥i nhß║¡n' });
++  try {
++    const result = await pool.query(
++      'INSERT INTO task_recipients (task_id, recipient_email, recipient_name, recipient_group) VALUES ($1, $2, $3, $4) RETURNING *',
++      [req.params.taskId, recipient_email, recipient_name || null, recipient_group || null]
++    );
++    res.json({ success: true, data: result.rows[0] });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++app.delete('/api/recipients/:id', async (req, res) => {
++  try {
++    await pool.query('DELETE FROM task_recipients WHERE id = $1', [req.params.id]);
++    res.json({ success: true });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// === Lß╗èCH Sß╗¼ Gß╗¼I (┬º3.1 LichSuGui ΓÇö d├╣ng bß║úng email_reminders) ===
++app.get('/api/tasks/:taskId/history', async (req, res) => {
++  try {
++    const result = await pool.query('SELECT * FROM email_reminders WHERE task_id = $1 ORDER BY created_at DESC', [req.params.taskId]);
++    res.json({ success: true, data: result.rows });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++// === Gß╗¼I EMAIL (giai ─æoß║ín hiß╗çn tß║íi: ghi log "─É├ú gß╗¡i", ch╞░a gß╗¡i SMTP thß║¡t) ===
++app.post('/api/tasks/:taskId/send', async (req, res) => {
++  try {
++    const taskId = req.params.taskId;
++    const taskRes = await pool.query('SELECT * FROM tasks WHERE id = $1', [taskId]);
++    if (taskRes.rows.length === 0) return res.status(404).json({ success: false, message: 'Kh├┤ng t├¼m thß║Ñy c├┤ng viß╗çc' });
++    const task = taskRes.rows[0];
++    const recipRes = await pool.query('SELECT * FROM task_recipients WHERE task_id = $1', [taskId]);
++    if (recipRes.rows.length === 0) return res.status(400).json({ success: false, message: 'Ch╞░a c├│ ng╞░ß╗¥i nhß║¡n n├áo. H├úy th├¬m ng╞░ß╗¥i nhß║¡n tr╞░ß╗¢c khi gß╗¡i.' });
++
++    const sendType = req.body.send_type || 'Gß╗¡i lß║ºn ─æß║ºu';
++    const logs = [];
++    for (const r of recipRes.rows) {
++      const result = await pool.query(
++        `INSERT INTO email_reminders (task_id, recipient_email, recipient_type, subject, body_content, send_type, scheduled_at, sent_at, status)
++         VALUES ($1, $2, $3, $4, $5, $6, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, '─É├ú gß╗¡i') RETURNING *`,
++        [taskId, r.recipient_email, r.recipient_group || 'GVCN', task.title, task.content || '', sendType]
++      );
++      logs.push(result.rows[0]);
++    }
++    await pool.query(`UPDATE tasks SET status='─É├ú gß╗¡i', updated_at=CURRENT_TIMESTAMP WHERE id=$1`, [taskId]);
++    res.json({ success: true, data: logs });
++  } catch (err) { res.status(500).json({ success: false, message: err.message }); }
++});
++
++
++
+ const PORT = process.env.PORT || 5000;
+ app.listen(PORT, () => console.log(`≡ƒÜÇ Server Backend running on http://localhost:${PORT}`));
+\ No newline at end of file
+diff --git a/frontend/src/pages/Tasks.tsx b/frontend/src/pages/Tasks.tsx
+index be0ea6a..3a01b8f 100644
+--- a/frontend/src/pages/Tasks.tsx
++++ b/frontend/src/pages/Tasks.tsx
+@@ -1,8 +1,23 @@
+ import React, { useState, useEffect, useCallback } from 'react';
+-import { Table, Button, Space, Card, Modal, Form, Input, Select, DatePicker, message, Popconfirm, Tag } from 'antd';
+-import { PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined } from '@ant-design/icons';
+-import dayjs, { Dayjs } from 'dayjs';
+-import { getTasks, addTask, updateTask, deleteTask } from '../services/api';
++import { Table, Button, Space, Card, Modal, Form, Input, InputNumber, Select, DatePicker, message, Popconfirm, Tag, Upload, Divider, Drawer, Tabs, Descriptions, Alert } from 'antd';
++import { PlusOutlined, EditOutlined, DeleteOutlined, FileTextOutlined, InboxOutlined, LinkOutlined, SendOutlined, SaveOutlined } from '@ant-design/icons';
++import type { UploadFile } from 'antd';
++import dayjs from 'dayjs';
++import {
++  getTasks, addTask, updateTask, deleteTask, addTaskAttachmentLink, uploadTaskFiles,
++  getTaskAttachments, getTaskRecipients, addTaskRecipient, deleteRecipient,
++  getTaskHistory, sendTaskEmail, getClasses, getTeachers,
++} from '../services/api';
++import { useLocation } from 'react-router-dom';
++
++const { Dragger } = Upload;
++
++// Status chuß║⌐n ┬º3.1 (v├▓ng ─æß╗¥i email)
++const STATUS_OPTIONS = ['Mß╗¢i tß║ío', '─É├ú soß║ín', '─É├ú gß╗¡i', 'Chß╗¥ phß║ún hß╗ôi', '─Éang xß╗¡ l├╜', 'Ho├án th├ánh', 'Qu├í hß║ín'];
++const TASK_TYPE_OPTIONS = [
++  { value: 'ThongBaoDon', label: 'Th├┤ng b├ío ─æ╞ín (soß║ín + gß╗¡i l├á xong)' },
++  { value: 'ChienDichPhanCong', label: 'Chiß║┐n dß╗ïch ph├ón c├┤ng (cß║ºn chß╗ìn lß╗¢p / theo d├╡i SV)' },
++];
+ 
+ interface Task {
+   id: number;
+@@ -13,13 +28,79 @@ interface Task {
+   status: string;
+   source: string;
+   semester: string;
++  task_type?: string;
++  ref_doc_number?: string;
++  ref_issue_date?: string;
++  remind_before_days?: number;
++}
++
++interface Recipient {
++  id?: number;
++  recipient_email: string;
++  recipient_name?: string;
++  recipient_group?: string;
++}
++
++interface Attachment {
++  id: number;
++  file_name: string;
++  file_url: string;
++  file_type?: string;
++}
++
++interface HistoryRow {
++  id: number;
++  recipient_email: string;
++  subject: string;
++  send_type?: string;
++  status: string;
++  sent_at?: string;
++  created_at?: string;
+ }
+ 
++const statusColor = (status: string) => {
++  if (status === 'Ho├án th├ánh') return 'success';
++  if (status === 'Qu├í hß║ín') return 'error';
++  if (status === '─É├ú gß╗¡i') return 'cyan';
++  if (status === 'Chß╗¥ phß║ún hß╗ôi') return 'purple';
++  if (status === '─É├ú soß║ín') return 'gold';
++  return 'processing';
++};
++
+ const Tasks: React.FC = () => {
+   const [tasks, setTasks] = useState<Task[]>([]);
+   const [isModalVisible, setIsModalVisible] = useState(false);
+   const [editingId, setEditingId] = useState<number | null>(null);
++  const [saving, setSaving] = useState(false);
+   const [form] = Form.useForm();
++  const [sourceWatch, setSourceWatch] = useState<string>('Thß╗º c├┤ng');
++  const [taskTypeWatch, setTaskTypeWatch] = useState<string>('ThongBaoDon');
++
++  const [fileList, setFileList] = useState<UploadFile[]>([]);
++  const [recipDrafts, setRecipDrafts] = useState<Recipient[]>([]);
++  const [recipEmail, setRecipEmail] = useState('');
++  const [recipName, setRecipName] = useState('');
++  const [classes, setClasses] = useState<Array<{ class_code: string; class_name: string; teacher_id: number | null; teacher_name: string | null }>>([]);
++  const [teachers, setTeachers] = useState<Array<{ id: number; full_name: string; email: string }>>([]);
++
++  const [isAssignVisible, setIsAssignVisible] = useState(false);
++  const [currentAssignTask, setCurrentAssignTask] = useState<Task | null>(null);
++  const [attachments, setAttachments] = useState<Attachment[]>([]);
++  const [recipients, setRecipients] = useState<Recipient[]>([]);
++  const [history, setHistory] = useState<HistoryRow[]>([]);
++
++  const location = useLocation();
++  const searchParams = new URLSearchParams(location.search);
++  const searchKeyword = searchParams.get('search')?.toLowerCase() || '';
++  const filterHk = searchParams.get('hk') || '';
++  const filterYear = searchParams.get('year') || '';
++
++  const filteredTasks = tasks.filter(task => {
++    const matchSearch = (task.title || '').toLowerCase().includes(searchKeyword);
++    const matchHk = filterHk ? (task.semester || '').includes(filterHk) : true;
++    const matchYear = filterYear ? (task.semester || '').includes(filterYear) : true;
++    return matchSearch && matchHk && matchYear;
++  });
+ 
+   const loadTasks = useCallback(async () => {
+     const res = await getTasks();
+@@ -33,34 +114,181 @@ const Tasks: React.FC = () => {
+     return () => { isMounted = false; };
+   }, [loadTasks]);
+ 
+-  const openAddForm = () => { setEditingId(null); form.resetFields(); setIsModalVisible(true); };
+-  
+-  const openEditForm = (record: Task) => { 
+-    setEditingId(record.id); 
++  useEffect(() => {
++    getClasses().then(res => { if (res.success) setClasses(res.data); }).catch(() => undefined);
++    getTeachers().then(res => { if (res.success) setTeachers(res.data); }).catch(() => undefined);
++  }, []);
++
++  const teacherById = (id: number | null) => teachers.find(t => t.id === id);
++
++  const openAddForm = () => {
++    setEditingId(null);
++    form.resetFields();
++    form.setFieldsValue({ source: 'Thß╗º c├┤ng', task_type: 'ThongBaoDon', priority: 'B├¼nh th╞░ß╗¥ng', remind_before_days: 0 });
++    setSourceWatch('Thß╗º c├┤ng');
++    setTaskTypeWatch('ThongBaoDon');
++    setFileList([]);
++    setRecipDrafts([]);
++    setRecipEmail('');
++    setRecipName('');
++    setIsModalVisible(true);
++  };
++
++  const openEditForm = async (record: Task) => {
++    setEditingId(record.id);
+     form.setFieldsValue({
+       ...record,
+       deadline: record.deadline ? dayjs(record.deadline) : null,
+-    }); 
+-    setIsModalVisible(true); 
++      ref_issue_date: record.ref_issue_date ? dayjs(record.ref_issue_date) : null,
++    });
++    setSourceWatch(record.source || 'Thß╗º c├┤ng');
++    setTaskTypeWatch(record.task_type || 'ThongBaoDon');
++    setFileList([]);
++    try {
++      const res = await getTaskRecipients(record.id);
++      if (res.success) setRecipDrafts(res.data);
++      else setRecipDrafts([]);
++    } catch { setRecipDrafts([]); }
++    setIsModalVisible(true);
++  };
++
++  const openAssignDrawer = async (record: Task) => {
++    setCurrentAssignTask(record);
++    setIsAssignVisible(true);
++    try {
++      const [att, rec, his] = await Promise.all([
++        getTaskAttachments(record.id), getTaskRecipients(record.id), getTaskHistory(record.id),
++      ]);
++      if (att.success) setAttachments(att.data);
++      if (rec.success) setRecipients(rec.data);
++      if (his.success) setHistory(his.data);
++    } catch { message.error('Kh├┤ng tß║úi ─æ╞░ß╗úc chi tiß║┐t c├┤ng viß╗çc'); }
+   };
+ 
+-  const handleSave = async (values: Record<string, unknown>) => {
+-    const deadlineValue = values.deadline as Dayjs | null;
++  const addDraftRecipient = () => {
++    const email = recipEmail.trim();
++    if (!email || !email.includes('@')) { message.warning('Nhß║¡p email ng╞░ß╗¥i nhß║¡n hß╗úp lß╗ç'); return; }
++    if (recipDrafts.some(r => r.recipient_email.toLowerCase() === email.toLowerCase())) {
++      message.warning('Email n├áy ─æ├ú c├│ trong danh s├ích'); return;
++    }
++    setRecipDrafts(prev => [...prev, { recipient_email: email, recipient_name: recipName.trim() || undefined, recipient_group: 'Tay' }]);
++    setRecipEmail('');
++    setRecipName('');
++  };
+ 
+-    const payload = { 
+-      ...values, 
+-      deadline: deadlineValue ? deadlineValue.toISOString() : null 
++  const addAllGvcn = () => {
++    const withEmail = teachers.filter(t => t.email);
++    if (withEmail.length === 0) { message.warning('Ch╞░a c├│ GVCN n├áo c├│ email'); return; }
++    setRecipDrafts(prev => {
++      const existing = new Set(prev.map(r => r.recipient_email.toLowerCase()));
++      const adds = withEmail
++        .filter(t => !existing.has(t.email.toLowerCase()))
++        .map(t => ({ recipient_email: t.email, recipient_name: t.full_name, recipient_group: 'To├án thß╗â GVCN' }));
++      return [...prev, ...adds];
++    });
++    message.success(`─É├ú th├¬m ${withEmail.length} GVCN v├áo ng╞░ß╗¥i nhß║¡n`);
++  };
++
++  const addGvcnOfClass = (classCode: string) => {
++    const cls = classes.find(c => c.class_code === classCode);
++    if (!cls?.teacher_id) { message.warning(`Lß╗¢p ${classCode} ch╞░a g├ín GVCN`); return; }
++    const t = teacherById(cls.teacher_id);
++    if (!t?.email) { message.warning('GVCN ch╞░a c├│ email'); return; }
++    if (recipDrafts.some(r => r.recipient_email.toLowerCase() === t.email.toLowerCase())) {
++      message.warning('─É├ú c├│ trong danh s├ích'); return;
++    }
++    setRecipDrafts(prev => [...prev, { recipient_email: t.email, recipient_name: `${t.full_name} (GVCN ${classCode})`, recipient_group: 'GVCN' }]);
++  };
++
++  const suggestContent = () => {
++    const trichYeu = form.getFieldValue('content') || '';
++    const refNo = form.getFieldValue('ref_doc_number') || '';
++    if (!trichYeu && !refNo) { message.info('Nhß║¡p tr├¡ch yß║┐u / sß╗æ v─ân bß║ún eOffice tr╞░ß╗¢c ─æß╗â gß╗úi ├╜'); return; }
++    const draft = `K├¡nh gß╗¡i qu├╜ thß║ºy/c├┤,\n\nC─ân cß╗⌐ v─ân bß║ún ${refNo ? `sß╗æ ${refNo}` : 'cß╗ºa nh├á tr╞░ß╗¥ng'} vß╗¢i nß╗Öi dung: "${trichYeu}".\n\nTrß╗ú l├╜ CTSV ─æß╗ü nghß╗ï qu├╜ thß║ºy/c├┤ phß╗æi hß╗úp thß╗▒c hiß╗çn v├á phß║ún hß╗ôi tr╞░ß╗¢c deadline n├¬u tr├¬n.\n\nTr├ón trß╗ìng cß║úm ╞ín!`;
++    form.setFieldsValue({ content: draft });
++    message.success('─É├ú gß╗úi ├╜ nß╗Öi dung email ΓÇö bß║ín sß╗¡a lß║íi tr╞░ß╗¢c khi gß╗¡i');
++  };
++
++  // persistTask: l╞░u task + recipients + attachments, trß║ú vß╗ü taskId
++  const persistTask = async (status: string): Promise<number> => {
++    const values = await form.validateFields();
++    const deadlineValue = values.deadline as unknown as { toISOString: () => string } | null;
++    const refDateValue = values.ref_issue_date as unknown as { format: (f: string) => string } | null;
++    const payload = {
++      ...values,
++      deadline: deadlineValue ? (deadlineValue as unknown as { toISOString: () => string }).toISOString() : null,
++      ref_issue_date: refDateValue ? dayjs((refDateValue as unknown as { toISOString?: () => string }).toISOString ? (refDateValue as unknown as { toISOString: () => string }).toISOString() : undefined).format('YYYY-MM-DD') : (values.ref_issue_date ? dayjs(values.ref_issue_date).format('YYYY-MM-DD') : null),
++      status,
+     };
+-    
+-    const res = editingId ? await updateTask(editingId, payload) : await addTask(payload);
+-    
+-    if (res.success) {
+-      message.success(`${editingId ? 'Cß║¡p nhß║¡t' : 'Th├¬m'} c├┤ng viß╗çc th├ánh c├┤ng!`);
+-      setIsModalVisible(false);
+-      loadTasks();
++    delete (payload as Record<string, unknown>).drive_link;
++
++    const taskRes = editingId ? await updateTask(editingId, payload) : await addTask(payload);
++    if (!taskRes.success) throw new Error('Lß╗ùi khi l╞░u c├┤ng viß╗çc');
++    const taskId: number = editingId || taskRes.data.id;
++
++    // ─Éß╗ông bß╗Ö recipients: lß║Ñy danh s├ích c┼⌐, x├│a c├íi bß╗ï gß╗í, th├¬m c├íi mß╗¢i
++    if (editingId) {
++      const oldRes = await getTaskRecipients(taskId);
++      const oldList: Array<{ id: number; recipient_email: string }> = oldRes.success ? oldRes.data : [];
++      const draftEmails = new Set(recipDrafts.map(r => r.recipient_email.toLowerCase()));
++      for (const o of oldList) {
++        if (!draftEmails.has(o.recipient_email.toLowerCase()) && (o as { id: number }).id) {
++          await deleteRecipient((o as { id: number }).id);
++        }
++      }
++      const oldEmails = new Set(oldList.map(o => o.recipient_email.toLowerCase()));
++      for (const r of recipDrafts) {
++        if (!oldEmails.has(r.recipient_email.toLowerCase())) {
++          await addTaskRecipient(taskId, r);
++        }
++      }
+     } else {
+-      message.error('Lß╗ùi khi l╞░u c├┤ng viß╗çc');
++      for (const r of recipDrafts) {
++        await addTaskRecipient(taskId, r);
++      }
++    }
++
++    if (values.drive_link) {
++      await addTaskAttachmentLink(taskId, values.drive_link as string);
+     }
++    if (fileList.length > 0) {
++      const formData = new FormData();
++      fileList.forEach(file => {
++        const actualFile = file.originFileObj || file;
++        formData.append('files', actualFile as unknown as Blob);
++      });
++      await uploadTaskFiles(taskId, formData);
++    }
++    return taskId;
++  };
++
++  const handleSaveDraft = async () => {
++    setSaving(true);
++    try {
++      await persistTask('─É├ú soß║ín');
++      message.success('─É├ú l╞░u nh├íp (trß║íng th├íi: ─É├ú soß║ín)');
++      setIsModalVisible(false);
++      setFileList([]);
++      loadTasks();
++    } catch {
++      message.error('C├│ lß╗ùi khi l╞░u nh├íp!');
++    } finally { setSaving(false); }
++  };
++
++  const handleSend = async () => {
++    if (recipDrafts.length === 0) { message.warning('H├úy th├¬m ├¡t nhß║Ñt 1 ng╞░ß╗¥i nhß║¡n tr╞░ß╗¢c khi gß╗¡i'); return; }
++    setSaving(true);
++    try {
++      const taskId = await persistTask('─É├ú soß║ín');
++      const res = await sendTaskEmail(taskId, 'Gß╗¡i lß║ºn ─æß║ºu');
++      if (!res.success) throw new Error(res.message || 'Gß╗¡i thß║Ñt bß║íi');
++      message.success(`─É├ú gß╗¡i email tß╗¢i ${res.data.length} ng╞░ß╗¥i nhß║¡n`);
++      setIsModalVisible(false);
++      setFileList([]);
++      loadTasks();
++    } catch (e) {
++      message.error((e as Error).message || 'C├│ lß╗ùi khi gß╗¡i email!');
++    } finally { setSaving(false); }
+   };
+ 
+   const handleDelete = async (id: number) => {
+@@ -70,29 +298,22 @@ const Tasks: React.FC = () => {
+   };
+ 
+   const columns = [
+-    { title: 'Ti├¬u ─æß╗ü c├┤ng viß╗çc', dataIndex: 'title', key: 'title', width: '30%',
+-      render: (text: string) => <strong style={{ color: '#237804' }}>{text}</strong>
++    { title: 'Ti├¬u ─æß╗ü (Subject email)', dataIndex: 'title', key: 'title', width: '28%', render: (text: string) => <strong style={{ color: '#237804' }}>{text}</strong> },
++    {
++      title: 'Loß║íi', dataIndex: 'task_type', key: 'task_type', width: '13%',
++      render: (v: string) => v === 'ChienDichPhanCong' ? <Tag color="purple">Chiß║┐n dß╗ïch</Tag> : <Tag>Th├┤ng b├ío</Tag>,
+     },
+-    { title: 'Hß╗ìc kß╗│', dataIndex: 'semester', key: 'semester', width: '15%' },
+-    { title: 'Thß╗¥i hß║ín (Deadline)', dataIndex: 'deadline', key: 'deadline',
+-      render: (date: string) => date ? dayjs(date).format('DD/MM/YYYY HH:mm') : 'Kh├┤ng c├│'
+-    },
+-    { title: 'Mß╗⌐c ─æß╗Ö ╞░u ti├¬n', dataIndex: 'priority', key: 'priority',
+-      render: (priority: string) => {
++    { title: 'Hß╗ìc kß╗│', dataIndex: 'semester', key: 'semester', width: '12%' },
++    { title: 'Deadline', dataIndex: 'deadline', key: 'deadline', render: (date: string) => date ? dayjs(date).format('DD/MM/YYYY HH:mm') : 'Kh├┤ng c├│' },
++    { title: '╞»u ti├¬n', dataIndex: 'priority', key: 'priority', render: (priority: string) => {
+         const color = priority === 'Cao' ? 'red' : priority === 'Thß║Ñp' ? 'green' : 'orange';
+         return <Tag color={color}>{priority}</Tag>;
+       }
+     },
+-    { title: 'Trß║íng th├íi', dataIndex: 'status', key: 'status',
+-      render: (status: string) => {
+-        const color = status === 'Ho├án th├ánh' ? 'success' : status === 'Qu├í hß║ín' ? 'error' : 'processing';
+-        return <Tag color={color}>{status}</Tag>;
+-      }
+-    },
+-    { title: 'Thao t├íc', key: 'action', width: '20%',
+-      render: (_: unknown, record: Task) => (
++    { title: 'Trß║íng th├íi', dataIndex: 'status', key: 'status', render: (status: string) => <Tag color={statusColor(status)}>{status}</Tag> },
++    { title: 'Thao t├íc', key: 'action', width: '20%', render: (_: unknown, record: Task) => (
+         <Space size="middle">
+-          <Button type="link" icon={<FileTextOutlined />}>Ph├ón c├┤ng</Button>
++          <Button type="link" icon={<FileTextOutlined />} onClick={() => openAssignDrawer(record)}>Chi tiß║┐t</Button>
+           <Button type="link" icon={<EditOutlined />} onClick={() => openEditForm(record)} />
+           <Popconfirm title="X├│a c├┤ng viß╗çc n├áy?" onConfirm={() => handleDelete(record.id)}>
+             <Button type="link" danger icon={<DeleteOutlined />} />
+@@ -107,52 +328,209 @@ const Tasks: React.FC = () => {
+       <h2 style={{ marginBottom: '20px' }}>Quß║ún l├╜ C├┤ng viß╗çc & Sß╗▒ kiß╗çn</h2>
+       <Card style={{ borderRadius: '8px', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+         <Button type="primary" icon={<PlusOutlined />} onClick={openAddForm} style={{ marginBottom: 16 }}>
+-          Tß║ío c├┤ng viß╗çc mß╗¢i
++          Soß║ín c├┤ng viß╗çc mß╗¢i
+         </Button>
+-        <Table columns={columns} dataSource={tasks} rowKey="id" pagination={{ pageSize: 10 }} />
++        <Table columns={columns} dataSource={filteredTasks} rowKey="id" pagination={{ pageSize: 10 }} />
+       </Card>
+ 
+-      <Modal title={editingId ? "Sß╗¡a C├┤ng viß╗çc" : "Tß║ío C├┤ng viß╗çc mß╗¢i"} open={isModalVisible} onCancel={() => setIsModalVisible(false)} onOk={() => form.submit()} width={700} destroyOnClose>
+-        <Form form={form} layout="vertical" onFinish={handleSave}>
+-          <Form.Item name="title" label="Ti├¬u ─æß╗ü c├┤ng viß╗çc" rules={[{ required: true, message: 'Vui l├▓ng nhß║¡p ti├¬u ─æß╗ü' }]}>
+-            <Input placeholder="VD: X├⌐t hß╗ìc bß╗òng Khuyß║┐n kh├¡ch hß╗ìc tß║¡p HK2..." />
+-          </Form.Item>
+-          <Form.Item name="content" label="Nß╗Öi dung / Tr├¡ch yß║┐u">
+-            <Input.TextArea rows={4} placeholder="Nhß║¡p m├┤ tß║ú chi tiß║┐t c├┤ng viß╗çc..." />
+-          </Form.Item>
+-          
++      {/* MODAL SOß║áN C├öNG VIß╗åC (bß║ún chß║Ñt: soß║ín email) */}
++      <Modal
++        title={editingId ? 'Sß╗¡a C├┤ng viß╗çc (soß║ín email)' : 'Soß║ín C├┤ng viß╗çc mß╗¢i (soß║ín email)'}
++        open={isModalVisible}
++        onCancel={() => setIsModalVisible(false)}
++        width={760}
++        destroyOnClose
++        footer={[
++          <Button key="cancel" onClick={() => setIsModalVisible(false)}>─É├│ng</Button>,
++          <Button key="draft" icon={<SaveOutlined />} loading={saving} onClick={handleSaveDraft}>L╞░u nh├íp</Button>,
++          <Button key="send" type="primary" icon={<SendOutlined />} loading={saving} onClick={handleSend}>L╞░u & Gß╗¡i email</Button>,
++        ]}
++      >
++        <Form form={form} layout="vertical" initialValues={{ source: 'Thß╗º c├┤ng', task_type: 'ThongBaoDon', priority: 'B├¼nh th╞░ß╗¥ng', remind_before_days: 0 }}>
+           <Space style={{ display: 'flex', gap: '24px' }}>
+-            <Form.Item name="semester" label="Hß╗ìc kß╗│" rules={[{ required: true, message: 'Chß╗ìn hß╗ìc kß╗│' }]}>
+-              <Select style={{ width: '200px' }} placeholder="VD: HK2 2025-2026" options={[
+-                { value: 'HK1 2025-2026', label: 'HK1 2025-2026' },
+-                { value: 'HK2 2025-2026', label: 'HK2 2025-2026' },
+-                { value: 'HK1 2026-2027', label: 'HK1 2026-2027' },
+-              ]} />
+-            </Form.Item>
+-            <Form.Item name="source" label="Nguß╗ôn c├┤ng viß╗çc" initialValue="Thß╗º c├┤ng">
+-              <Select style={{ width: '200px' }} options={[
++            <Form.Item name="source" label="Nguß╗ôn c├┤ng viß╗çc" style={{ width: '220px' }}>
++              <Select onChange={(v) => setSourceWatch(v)} options={[
+                 { value: 'Thß╗º c├┤ng', label: 'Tß║ío thß╗º c├┤ng' },
+-                { value: 'E-Office', label: '─Éß╗ông bß╗Ö tß╗½ E-Office' },
+-                { value: 'OCR PDF', label: 'Tr├¡ch xuß║Ñt AI (OCR)' }
++                { value: 'E-Office', label: 'Tß╗½ v─ân bß║ún eOffice' },
++                { value: 'OCR PDF', label: 'Tr├¡ch xuß║Ñt AI (OCR)' },
+               ]} />
+             </Form.Item>
+-          </Space>  
++            <Form.Item name="task_type" label="Loß║íi c├┤ng viß╗çc" style={{ width: '380px' }}>
++              <Select onChange={(v) => setTaskTypeWatch(v)} options={TASK_TYPE_OPTIONS} />
++            </Form.Item>
++          </Space>
+ 
+-          <Space style={{ display: 'flex', gap: '24px' }}>
+-            <Form.Item name="deadline" label="Thß╗¥i hß║ín (Deadline)" rules={[{ required: true }]}>
+-              <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '200px' }} />
++          {sourceWatch === 'E-Office' && (
++            <Card size="small" style={{ marginBottom: 16, backgroundColor: '#f6ffed', borderColor: '#b7eb8f' }} title="T├ái liß╗çu tham chiß║┐u eOffice">
++              <Space style={{ display: 'flex', gap: '16px' }} wrap>
++                <Form.Item name="ref_doc_number" label="Sß╗æ ─æß║┐n/─æi" style={{ marginBottom: 8 }}>
++                  <Input placeholder="VD: 1575/KH-─ÉH─ÉL" style={{ width: 220 }} />
++                </Form.Item>
++                <Form.Item name="ref_issue_date" label="Ng├áy ban h├ánh" style={{ marginBottom: 8 }}>
++                  <DatePicker format="DD/MM/YYYY" style={{ width: 180 }} />
++                </Form.Item>
++              </Space>
++              <Button size="small" onClick={suggestContent}>Gß╗úi ├╜ nß╗Öi dung email tß╗½ tr├¡ch yß║┐u</Button>
++            </Card>
++          )}
++
++          <Form.Item name="title" label="Ti├¬u ─æß╗ü (d├╣ng l├ám Subject email)" rules={[{ required: true, message: 'Vui l├▓ng nhß║¡p ti├¬u ─æß╗ü' }]}>
++            <Input placeholder="VD: Huy ─æß╗Öng SV dß╗▒ Lß╗à khai giß║úng HK1 2026-2027" />
++          </Form.Item>
++          <Form.Item name="content" label="Nß╗Öi dung (d├╣ng l├ám Body email)">
++            <Input.TextArea rows={5} placeholder="Soß║ín nß╗Öi dung email gß╗¡i cho ng╞░ß╗¥i nhß║¡n..." />
++          </Form.Item>
++
++          <Divider plain>Ng╞░ß╗¥i nhß║¡n</Divider>
++          <Space style={{ marginBottom: 8 }} wrap>
++            <Button size="small" onClick={addAllGvcn}>+ To├án thß╗â GVCN</Button>
++            <Select
++              size="small"
++              style={{ width: 260 }}
++              placeholder="Th├¬m GVCN cß╗ºa lß╗¢p..."
++              options={classes.map(c => ({ value: c.class_code, label: `${c.class_code}${c.teacher_name ? ` ΓÇö ${c.teacher_name}` : ' (ch╞░a g├ín GVCN)'}` }))}
++              onChange={(v: string) => addGvcnOfClass(v)}
++              value={undefined}
++            />
++          </Space>
++          <Space.Compact style={{ width: '100%', marginBottom: 8 }}>
++            <Input placeholder="Email ng╞░ß╗¥i nhß║¡n" value={recipEmail} onChange={e => setRecipEmail(e.target.value)} />
++            <Input placeholder="T├¬n (t├╣y chß╗ìn)" value={recipName} onChange={e => setRecipName(e.target.value)} />
++            <Button type="dashed" onClick={addDraftRecipient}>Th├¬m</Button>
++          </Space.Compact>
++          <div style={{ marginBottom: 8 }}>
++            {recipDrafts.map(r => (
++              <Tag key={r.recipient_email} closable onClose={() => setRecipDrafts(prev => prev.filter(x => x.recipient_email !== r.recipient_email))} style={{ marginBottom: 4 }}>
++                {r.recipient_name ? `${r.recipient_name} <${r.recipient_email}>` : r.recipient_email}
++              </Tag>
++            ))}
++            {recipDrafts.length === 0 && <span style={{ color: '#999', fontSize: 12 }}>Ch╞░a c├│ ng╞░ß╗¥i nhß║¡n ΓÇö email ch╞░a gß╗¡i ─æ╞░ß╗úc</span>}
++          </div>
++
++          {taskTypeWatch === 'ChienDichPhanCong' && (
++            <Alert
++              style={{ marginBottom: 12 }}
++              type="warning"
++              showIcon
++              message="Chiß║┐n dß╗ïch ph├ón c├┤ng: sau khi gß╗¡i email, theo d├╡i danh s├ích ─æ─âng k├╜ ß╗ƒ trang chi tiß║┐t"
++            />
++          )}
++
++          <Space style={{ display: 'flex', gap: '24px' }} wrap>
++            <Form.Item name="deadline" label="Deadline" rules={[{ required: true, message: 'Chß╗ìn deadline' }]}>
++              <DatePicker showTime format="DD/MM/YYYY HH:mm" style={{ width: '210px' }} />
++            </Form.Item>
++            <Form.Item name="remind_before_days" label="Nhß║»c tr╞░ß╗¢c hß║ín (ng├áy)">
++              <InputNumber min={0} max={30} />
+             </Form.Item>
+-            <Form.Item name="priority" label="Mß╗⌐c ─æß╗Ö ╞░u ti├¬n" initialValue="B├¼nh th╞░ß╗¥ng">
++            <Form.Item name="priority" label="╞»u ti├¬n">
+               <Select style={{ width: '150px' }} options={[{ value: 'Cao', label: 'Cao' }, { value: 'B├¼nh th╞░ß╗¥ng', label: 'B├¼nh th╞░ß╗¥ng' }, { value: 'Thß║Ñp', label: 'Thß║Ñp' }]} />
+             </Form.Item>
+-            <Form.Item name="status" label="Trß║íng th├íi" initialValue="Mß╗¢i tß║ío">
+-              <Select style={{ width: '150px' }} options={[{ value: 'Mß╗¢i tß║ío', label: 'Mß╗¢i tß║ío' }, { value: '─Éang xß╗¡ l├╜', label: '─Éang xß╗¡ l├╜' }, { value: 'Ho├án th├ánh', label: 'Ho├án th├ánh' }, { value: 'Qu├í hß║ín', label: 'Qu├í hß║ín' }]} />
++          </Space>
++
++          <Space style={{ display: 'flex', gap: '24px' }} wrap>
++            <Form.Item name="semester" label="Hß╗ìc kß╗│" rules={[{ required: true, message: 'Chß╗ìn hß╗ìc kß╗│' }]}>
++              <Select style={{ width: '200px' }} placeholder="VD: HK1 2026-2027" options={[
++                { value: 'HK1 2025-2026', label: 'HK1 2025-2026' },
++                { value: 'HK2 2025-2026', label: 'HK2 2025-2026' },
++                { value: 'HK1 2026-2027', label: 'HK1 2026-2027' },
++              ]} />
++            </Form.Item>
++            <Form.Item name="status" label="Trß║íng th├íi (tß╗▒ ─æß╗Öng khi Gß╗¡i)">
++              <Select style={{ width: '180px' }} options={STATUS_OPTIONS.map(s => ({ value: s, label: s }))} />
+             </Form.Item>
+           </Space>
++
++          <Divider plain>T├ái liß╗çu ─æ├¡nh k├¿m (gß╗¡i k├¿m email)</Divider>
++          <Form.Item name="drive_link" label="Link Google Sheets / Docs (nß║┐u c├│)">
++            <Input prefix={<LinkOutlined style={{ color: 'rgba(0,0,0,.25)' }} />} placeholder="D├ín link ─æß╗â ng╞░ß╗¥i nhß║¡n ─æiß╗ün danh s├ích..." />
++          </Form.Item>
++          <Form.Item label="Tß║úi l├¬n file ─æ├¡nh k├¿m (PDF, Word, Excel...)">
++            <Dragger
++              name="file"
++              multiple={true}
++              fileList={fileList}
++              onRemove={(file) => { setFileList(prev => prev.filter(f => f.uid !== file.uid)); }}
++              beforeUpload={(file) => { setFileList(prev => [...prev, file]); return false; }}
++            >
++              <p className="ant-upload-drag-icon"><InboxOutlined /></p>
++              <p className="ant-upload-text">Nhß║Ñp hoß║╖c k├⌐o thß║ú file v├áo ─æ├óy</p>
++            </Dragger>
++          </Form.Item>
+         </Form>
+       </Modal>
++
++      {/* DRAWER CHI TIß║╛T: email + lß╗ïch sß╗¡ gß╗¡i */}
++      <Drawer
++        title={currentAssignTask ? `C├┤ng viß╗çc: ${currentAssignTask.title}` : 'Chi tiß║┐t c├┤ng viß╗çc'}
++        width={860}
++        onClose={() => setIsAssignVisible(false)}
++        open={isAssignVisible}
++        destroyOnClose
++      >
++        <Tabs
++          defaultActiveKey="1"
++          items={[
++            {
++              key: '1',
++              label: '1. Email & T├ái liß╗çu',
++              children: (
++                <div>
++                  <Descriptions column={1} bordered size="small">
++                    <Descriptions.Item label="Trß║íng th├íi"><Tag color={statusColor(currentAssignTask?.status || '')}>{currentAssignTask?.status}</Tag></Descriptions.Item>
++                    <Descriptions.Item label="Loß║íi">{currentAssignTask?.task_type === 'ChienDichPhanCong' ? 'Chiß║┐n dß╗ïch ph├ón c├┤ng' : 'Th├┤ng b├ío ─æ╞ín'}</Descriptions.Item>
++                    <Descriptions.Item label="Deadline">{currentAssignTask?.deadline ? dayjs(currentAssignTask.deadline).format('DD/MM/YYYY HH:mm') : 'Kh├┤ng c├│'}</Descriptions.Item>
++                    {currentAssignTask?.source === 'E-Office' && (
++                      <Descriptions.Item label="Tham chiß║┐u eOffice">
++                        {currentAssignTask?.ref_doc_number || 'ΓÇö'}{currentAssignTask?.ref_issue_date ? ` ΓÇö ${dayjs(currentAssignTask.ref_issue_date).format('DD/MM/YYYY')}` : ''}
++                      </Descriptions.Item>
++                    )}
++                    <Descriptions.Item label="Nß╗Öi dung email">{currentAssignTask?.content || 'Kh├┤ng c├│ m├┤ tß║ú'}</Descriptions.Item>
++                  </Descriptions>
++                  <Divider>Ng╞░ß╗¥i nhß║¡n ({recipients.length})</Divider>
++                  <div style={{ marginBottom: 12 }}>
++                    {recipients.map(r => (
++                      <Tag key={r.id || r.recipient_email} style={{ marginBottom: 4 }}>
++                        {(r as Recipient).recipient_name ? `${(r as Recipient).recipient_name} <${(r as Recipient).recipient_email}>` : (r as Recipient).recipient_email}
++                      </Tag>
++                    ))}
++                    {recipients.length === 0 && <span style={{ color: '#999' }}>Ch╞░a c├│ ng╞░ß╗¥i nhß║¡n</span>}
++                  </div>
++                  <Divider>Tß║¡p tin ─æ├¡nh k├¿m</Divider>
++                  <Card size="small" style={{ backgroundColor: '#fafafa' }}>
++                    <Space direction="vertical">
++                      {attachments.map(a => (
++                        <Button key={a.id} type="link" href={a.file_url} target="_blank" icon={<FileTextOutlined />}>{a.file_name}</Button>
++                      ))}
++                      {attachments.length === 0 && <span style={{ color: '#999' }}>Ch╞░a c├│ file ─æ├¡nh k├¿m</span>}
++                    </Space>
++                  </Card>
++                </div>
++              ),
++            },
++            {
++              key: '2',
++              label: '2. Lß╗ïch sß╗¡ gß╗¡i',
++              children: (
++                <Table
++                  pagination={false}
++                  rowKey="id"
++                  columns={[
++                    { title: 'Thß╗¥i gian', dataIndex: 'sent_at', render: (v: string, row: HistoryRow) => v ? dayjs(v).format('DD/MM/YYYY HH:mm') : (row.created_at ? dayjs(row.created_at).format('DD/MM/YYYY HH:mm') : 'ΓÇö') },
++                    { title: 'Ng╞░ß╗¥i nhß║¡n', dataIndex: 'recipient_email' },
++                    { title: 'Loß║íi gß╗¡i', dataIndex: 'send_type', render: (v: string) => v || 'Gß╗¡i lß║ºn ─æß║ºu' },
++                    { title: 'Trß║íng th├íi', dataIndex: 'status', render: (v: string) => <Tag color="cyan">{v}</Tag> },
++                  ]}
++                  dataSource={history}
++                  locale={{ emptyText: 'Ch╞░a gß╗¡i email n├áo cho c├┤ng viß╗çc n├áy' }}
++                />
++              ),
++            },
++          ]}
++        />
++      </Drawer>
+     </div>
+   );
+ };
+ 
+-export default Tasks;
+\ No newline at end of file
++export default Tasks;
+diff --git a/frontend/src/services/api.ts b/frontend/src/services/api.ts
+index e18a01e..80156bc 100644
+--- a/frontend/src/services/api.ts
++++ b/frontend/src/services/api.ts
+@@ -42,3 +42,18 @@ export const addTask = async (data: Record<string, unknown>) => (await axios.pos
+ export const updateTask = async (id: number, data: Record<string, unknown>) => (await axios.put(`${API_BASE_URL}/tasks/${id}`, data)).data;
+ export const deleteTask = async (id: number) => (await axios.delete(`${API_BASE_URL}/tasks/${id}`)).data;
+ 
++// File ─æ├¡nh k├¿m
++// Upload File & Link
++export const getTaskAttachments = async (taskId: number) => (await axios.get(`${API_BASE_URL}/tasks/${taskId}/attachments`)).data;
++export const addTaskAttachmentLink = async (taskId: number, file_url: string) => (await axios.post(`${API_BASE_URL}/tasks/${taskId}/attachments/link`, { file_url })).data;
++export const uploadTaskFiles = async (taskId: number, formData: FormData) => (await axios.post(`${API_BASE_URL}/tasks/${taskId}/attachments/file`, formData, { headers: { 'Content-Type': 'multipart/form-data' } })).data;
++export const deleteAttachment = async (id: number) => (await axios.delete(`${API_BASE_URL}/attachments/${id}`)).data;
++
++// Ng╞░ß╗¥i nhß║¡n email thß║¡t (┬º3.1) + lß╗ïch sß╗¡ gß╗¡i + gß╗¡i email
++export const getTaskRecipients = async (taskId: number) => (await axios.get(`${API_BASE_URL}/tasks/${taskId}/recipients`)).data;
++export const addTaskRecipient = async (taskId: number, data: object) => (await axios.post(`${API_BASE_URL}/tasks/${taskId}/recipients`, data)).data;
++export const deleteRecipient = async (id: number) => (await axios.delete(`${API_BASE_URL}/recipients/${id}`)).data;
++export const getTaskHistory = async (taskId: number) => (await axios.get(`${API_BASE_URL}/tasks/${taskId}/history`)).data;
++export const sendTaskEmail = async (taskId: number, send_type?: string) => (await axios.post(`${API_BASE_URL}/tasks/${taskId}/send`, { send_type })).data;
++
++
